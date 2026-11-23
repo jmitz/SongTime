@@ -122,3 +122,45 @@ test("known legacy audit flags and author column migrate without discarding song
   assert.equal(audit.updated_at, audit.created_at);
   db.close();
 });
+
+test("version 2 databases gain songbook tables without changing existing rows", () => {
+  const db = new Database(":memory:");
+  db.exec(schema.replace(/-- Printed songbooks[\s\S]*?ON songbook_songs \(song_id, songbook_id\);\n/, ""));
+  db.pragma("user_version = 2");
+  db.exec("INSERT INTO songs(id,title,lyrics_json,section_order_json) VALUES (1,'Keep me','{}','[]')");
+  assert.equal(db.prepare("PRAGMA table_info(songbooks)").all().length, 0);
+  migrateDatabase(db);
+  assert.equal(db.pragma("user_version", { simple: true }), VERSION);
+  assert.equal(db.prepare("SELECT title FROM songs").get().title, "Keep me");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM songbook_songs").get().count, 0);
+  db.close();
+});
+
+test("songbook import maps numbers to songs and replaces a book's entries atomically", () => {
+  const { readSongbookCsv, importSongbook } = require("../db/songbooks");
+  const db = new Database(":memory:");
+  migrateDatabase(db);
+  db.exec(`INSERT INTO songs(id,title,lyrics_json,section_order_json) VALUES
+    (1,'One','{}','[]'), (2,'Two, with comma','{}','[]')`);
+
+  const entries = readSongbookCsv('songbook_number,songbook_title,song_id\n1,"Two, with ""quotes""",2\n2,One,1\n3,Same song again,2\n');
+  assert.deepEqual(entries, [{ songNumber: 1, songId: 2 }, { songNumber: 2, songId: 1 }, { songNumber: 3, songId: 2 }]);
+  const { songbookId } = importSongbook(db, "Book A", entries);
+  importSongbook(db, "Book B", [{ songNumber: 9, songId: 1 }]);
+  const rows = () => db.prepare(
+    "SELECT b.name, e.song_number, e.song_id FROM songbook_songs e JOIN songbooks b ON b.id = e.songbook_id ORDER BY b.name, e.song_number"
+  ).all();
+  assert.equal(rows().length, 4);
+
+  assert.throws(() => importSongbook(db, "Book A", [{ songNumber: 1, songId: 99 }]), /song ID 99 does not exist/);
+  assert.throws(() => importSongbook(db, "Book A", [{ songNumber: 1, songId: 1 }, { songNumber: 1, songId: 2 }]), /more than once/);
+  assert.equal(rows().length, 4);
+
+  importSongbook(db, "Book A", [{ songNumber: 5, songId: 1 }]);
+  assert.deepEqual(rows(), [
+    { name: "Book A", song_number: 5, song_id: 1 },
+    { name: "Book B", song_number: 9, song_id: 1 },
+  ]);
+  assert.equal(db.prepare("SELECT id FROM songbooks WHERE name = 'Book A'").get().id, songbookId);
+  db.close();
+});

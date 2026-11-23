@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = 2;
+const VERSION = 3;
 const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 const requiredColumns = {
   songs: ["id", "title", "ccli_num", "lyrics_json", "section_order_json", "created_at", "updated_at"],
@@ -72,7 +72,15 @@ function migrateDatabase(db) {
         db.exec("DROP TABLE performance_event_songs_old");
         db.exec(schema);
       }
+      version = 2;
       db.pragma("user_version = 2");
+    }
+
+    if (version === 2) {
+      // Additive: creates the songbook tables; existing tables are untouched.
+      db.exec(schema);
+      version = 3;
+      db.pragma("user_version = 3");
     }
 
     for (const [table, names] of Object.entries({

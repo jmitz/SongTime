@@ -166,4 +166,11 @@ git config core.hooksPath .githooks
 - `db/migrations.js` applies transactional, versioned schema migrations. Known older schemas are upgraded without discarding rows; unsupported or newer schemas stop startup with an error. Existing legacy tables are retained. Back up the database before upgrading; unsupported databases require an explicit migration, not deletion and reseeding.
 - `db/sqlite.js` creates and seeds an empty database. Startup metadata backfills only empty author/CCLI fields and preserves saved nonempty values.
 - Performance entries snapshot title, authors, and CCLI number when first recorded. Editing or deleting a library song preserves those entries; deleted songs leave a nullable reference. Existing history is backfilled from current song metadata during migration; previously deleted history cannot be recovered by this update.
+- `songbooks` and `songbook_songs` record printed songbook numbers. Each edition is its own songbook, so a song can have different numbers in different books, or more than one number in the same book. Load or replace a book's numbers from a CSV with `song_number` (or `songbook_number`) and `song_id` columns:
+
+  ```bash
+  node scripts/import-songbook.js "SongList 2018" documents/songbook-numbers.csv
+  ```
+
+  Re-running with the same name replaces that book's numbers in one transaction; an unknown song ID or repeated number aborts without changes. `documents/songbook-numbers.csv` maps `documents/SongList.pdf` to the song library.
 - `lib/songbook.js` now holds the parsing and normalization logic so the app and future database seed/import steps share the same source of truth.

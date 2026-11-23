@@ -74,6 +74,30 @@ CREATE TABLE IF NOT EXISTS performance_event_songs (
 CREATE INDEX IF NOT EXISTS idx_performance_event_songs_event_position
 ON performance_event_songs (event_id, position, id);
 
+-- Printed songbooks. Each edition is its own book, so the same song can carry
+-- different numbers in different books, or more than one number in one book.
+CREATE TABLE IF NOT EXISTS songbooks (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS songbook_songs (
+  id INTEGER PRIMARY KEY,
+  songbook_id INTEGER NOT NULL,
+  song_number INTEGER NOT NULL,
+  song_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (songbook_id) REFERENCES songbooks(id) ON DELETE CASCADE,
+  FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE CASCADE,
+  UNIQUE (songbook_id, song_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_songbook_songs_song_id
+ON songbook_songs (song_id, songbook_id);
+
 INSERT INTO section_types (code, desc) VALUES
   ('V', 'Verse'),
   ('C', 'Chorus'),

@@ -674,7 +674,7 @@ class SongRepository:
         self.db.execute("PRAGMA journal_mode = WAL")
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         history_keys = self.db.execute("PRAGMA foreign_key_list(performance_event_songs)").fetchall()
-        if version > 2 or any(row["from"] == "song_id" and row["on_delete"] != "SET NULL" for row in history_keys):
+        if version > 3 or any(row["from"] == "song_id" and row["on_delete"] != "SET NULL" for row in history_keys):
             self.db.close()
             raise ValueError("This database needs migration. Start the current Node app before using the Python editor.")
         if SCHEMA_PATH.exists():
