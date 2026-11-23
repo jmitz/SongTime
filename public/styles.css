@@ -253,6 +253,15 @@ textarea {
   gap: 14px;
 }
 
+#setlist-panel .setlist-panel-header {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+}
+
+.setlist-stop-button[hidden] {
+  display: none;
+}
+
 body.performing-mode .setlist-controls {
   display: none;
 }

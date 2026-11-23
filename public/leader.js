@@ -17,6 +17,7 @@ const setlistPanel = document.getElementById("setlist-panel");
 const setlistGenerateButton = document.getElementById("setlist-generate-button");
 const setlistClearButton = document.getElementById("setlist-clear-button");
 const setlistPerformingToggle = document.getElementById("setlist-performing-toggle");
+const setlistStopPerformingButton = document.getElementById("setlist-stop-performing-button");
 const setlistStatus = document.getElementById("setlist-status");
 const setlistList = document.getElementById("setlist-list");
 const ccliLogPanel = document.getElementById("ccli-log-panel");
@@ -161,6 +162,7 @@ function updateSetlistControls() {
   setlistGenerateButton.disabled = isSavingSetlist || !hasEligibleSongs;
   setlistClearButton.disabled = isSavingSetlist || setList.length === 0;
   setlistPerformingToggle.disabled = isSavingSetlist || isUpdatingPerformance || !currentSong;
+  setlistStopPerformingButton.disabled = isUpdatingPerformance;
   copyCcliLogButton.disabled = isUpdatingPerformance || !performanceLog || performanceLog.songs.length === 0;
   clearCcliLogButton.disabled = isUpdatingPerformance || !performanceLog;
 }
@@ -172,6 +174,8 @@ function isPerformingMode() {
 function applyPerformingMode() {
   const active = isPerformingMode();
   setlistPerformingToggle.checked = active;
+  // Performing hides the set-list controls, so this is the way back out.
+  setlistStopPerformingButton.hidden = !active;
   document.body.classList.toggle("performing-mode", active);
 }
 
@@ -1162,6 +1166,7 @@ function applySetlistPayload(payload) {
   setList = Array.isArray(payload?.setList) ? payload.setList : [];
   eligibleSetlistSongs = Array.isArray(payload?.eligibleSongs) ? payload.eligibleSongs : eligibleSetlistSongs;
   performanceLog = payload?.performanceLog ?? performanceLog;
+  applyPerformingMode();
   renderSetlist();
   renderCcliLog();
 
@@ -1930,6 +1935,12 @@ setlistClearButton.addEventListener("click", () => {
 applyPerformingMode();
 setlistPerformingToggle.addEventListener("change", () => {
   setPerformingMode(setlistPerformingToggle.checked).catch((error) => {
+    setCcliLogStatus(error.message, true);
+  });
+});
+
+setlistStopPerformingButton.addEventListener("click", () => {
+  setPerformingMode(false).catch((error) => {
     setCcliLogStatus(error.message, true);
   });
 });
