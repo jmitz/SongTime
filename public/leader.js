@@ -1253,13 +1253,16 @@ async function setPerformingMode(nextValue) {
   isUpdatingPerformance = true;
   updateSetlistControls();
 
+  // Starting a performance begins at the first set-list song when a set list exists.
+  const startSongId = nextValue ? (setList[0]?.songId ?? currentSong?.id) : null;
+
   try {
     const response = await fetch(nextValue ? "/api/performance/start" : "/api/performance/stop", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(nextValue ? { songId: currentSong?.id } : {}),
+      body: JSON.stringify(nextValue ? { songId: startSongId } : {}),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -1267,6 +1270,9 @@ async function setPerformingMode(nextValue) {
     }
 
     performanceLog = data.performanceLog ?? null;
+    if (nextValue && startSongId != null && startSongId !== currentSong?.id) {
+      goLiveToSong(startSongId);
+    }
     applyPerformingMode();
     renderSetlist();
     renderCcliLog();
@@ -1521,8 +1527,21 @@ function goToPreviousLeaderStep() {
   socket.send(JSON.stringify({ type: "previous-section" }));
 }
 
+function isSetlistNavigationActive() {
+  return isPerformingMode() && setList.length > 0;
+}
+
 function goToNextSongSelection() {
   if (!canTriggerLeaderNavigation()) {
+    return;
+  }
+
+  if (isSetlistNavigationActive()) {
+    // A song outside the set list resumes the set from its first song.
+    const nextSongId = getActiveSetlistIndex() < 0 ? setList[0].songId : getNextSetlistSongId();
+    if (nextSongId != null) {
+      goLiveToSong(nextSongId);
+    }
     return;
   }
 
@@ -1531,6 +1550,14 @@ function goToNextSongSelection() {
 
 function goToPreviousSongSelection() {
   if (!canTriggerLeaderNavigation()) {
+    return;
+  }
+
+  if (isSetlistNavigationActive()) {
+    const previousSongId = getPreviousSetlistSongId();
+    if (previousSongId != null) {
+      goLiveToSong(previousSongId);
+    }
     return;
   }
 
