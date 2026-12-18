@@ -450,26 +450,37 @@ body.user-page .song-stage {
   flex-wrap: wrap;
 }
 
-.user-menu-shell {
-  position: relative;
-}
-
-.user-menu-button {
+/* Shared hamburger menu (app-menu.js): fixed in the upper-left corner, opens a modal. */
+.app-menu-button {
+  position: fixed;
+  top: calc(32px + env(safe-area-inset-top, 0px));
+  left: calc(32px + env(safe-area-inset-left, 0px));
+  z-index: 30;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(255, 252, 246, 0.96);
+  color: var(--text);
+  box-shadow: 0 8px 20px rgba(69, 45, 17, 0.12);
+  cursor: pointer;
 }
 
-.user-menu-button-lines {
+.app-menu-button:hover,
+.app-menu-button[aria-expanded="true"] {
+  border-color: rgba(179, 87, 47, 0.35);
+}
+
+.app-menu-button-lines {
   display: grid;
   gap: 5px;
 }
 
-.user-menu-button-lines span {
+.app-menu-button-lines span {
   display: block;
   width: 20px;
   height: 2px;
@@ -477,50 +488,112 @@ body.user-page .song-stage {
   background: currentColor;
 }
 
-.user-menu-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 15;
+/* Room beside the fixed button for the first heading on each page. (No
+   min-height: in the editor's overflowing sidebar grid it would cap the row.) */
+.app-menu-clearance {
+  padding-left: 60px;
+}
+
+.app-menu {
+  /* Opens beside the button; sized to its widest entry. */
+  margin: calc(20px + env(safe-area-inset-top, 0px)) auto auto calc(20px + env(safe-area-inset-left, 0px));
+  padding: 0;
+  width: max-content;
+  min-width: min(260px, calc(100vw - 40px));
+  max-width: calc(100vw - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  background: #fffcf6;
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.app-menu::backdrop {
+  background: rgba(42, 33, 24, 0.38);
+  backdrop-filter: blur(2px);
+}
+
+.app-menu-body {
   display: grid;
-  gap: 14px;
-  min-width: 220px;
-  padding: 16px;
-  border-radius: 18px;
-  border: 1px solid rgba(76, 54, 31, 0.12);
-  background: rgba(255, 252, 246, 0.97);
-  box-shadow: 0 18px 42px rgba(69, 45, 17, 0.16);
-  backdrop-filter: blur(12px);
+  gap: 20px;
+  padding: 20px;
 }
 
-.user-menu-panel[hidden] {
-  display: none;
-}
-
-.user-menu-panel .toggle {
-  justify-content: space-between;
-}
-
-.leader-panel-menu-shell {
+.app-menu-header {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
 }
 
-.leader-panel-menu-panel {
-  width: min(220px, calc(100vw - 40px));
+.app-menu-title {
+  margin: 0;
+  font-size: 1.2rem;
 }
 
-.leader-panel-menu-item {
-  width: 100%;
+.app-menu-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: rgba(255, 248, 239, 0.92);
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-menu-close:hover {
+  color: var(--text);
+}
+
+.app-menu-section {
+  display: grid;
+  gap: 8px;
+}
+
+.app-menu-section .eyebrow {
+  margin: 0 0 2px;
+}
+
+.app-menu-item {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
   background: rgba(255, 248, 239, 0.92);
   color: var(--text);
-  border: 1px solid rgba(76, 54, 31, 0.12);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.leader-panel-menu-item-active {
+.app-menu-item:hover,
+.app-menu-item:focus-visible {
+  border-color: rgba(179, 87, 47, 0.35);
+}
+
+.app-menu-item-active,
+.app-menu-item[aria-current="page"] {
   background: rgba(255, 244, 232, 0.92);
-  color: var(--text);
-  border-color: rgba(179, 87, 47, 0.28);
+  border-color: rgba(179, 87, 47, 0.35);
+  color: var(--accent);
+}
+
+.app-menu-toggle {
+  padding: 12px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  white-space: nowrap;
 }
 
 .section-label {
@@ -1151,11 +1224,6 @@ body.user-page .user-content {
     width: 100%;
     max-height: none;
     margin: 0 0 20px;
-  }
-
-  .user-menu-panel {
-    right: 0;
-    min-width: min(220px, calc(100vw - 40px));
   }
 
   .editor-shell {

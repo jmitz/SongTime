@@ -5,8 +5,6 @@ const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
 const scrollSpeedDisplay = document.getElementById("scroll-speed-display");
 const addCurrentSongButton = document.getElementById("add-current-song-button");
-const leaderPanelMenuButton = document.getElementById("leader-panel-menu-button");
-const leaderPanelMenu = document.getElementById("leader-panel-menu");
 const showSetlistPanelButton = document.getElementById("show-setlist-panel-button");
 const showCcliLogPanelButton = document.getElementById("show-ccli-log-panel-button");
 const showInfoPanelButton = document.getElementById("show-info-panel-button");
@@ -84,7 +82,6 @@ let activeLeaderPanel =
   storedLeaderPanel === "none"
     ? storedLeaderPanel
     : "setlist";
-let isLeaderPanelMenuOpen = false;
 
 function getSongStatusColor(song) {
   if (!song?.audit?.initial) {
@@ -112,16 +109,6 @@ function setCcliLogStatus(message, isError = false) {
   ccliLogStatus.classList.toggle("pill-error", isError);
 }
 
-function applyLeaderPanelMenuVisibility() {
-  leaderPanelMenu.hidden = !isLeaderPanelMenuOpen;
-  leaderPanelMenuButton.setAttribute("aria-expanded", String(isLeaderPanelMenuOpen));
-}
-
-function closeLeaderPanelMenu() {
-  isLeaderPanelMenuOpen = false;
-  applyLeaderPanelMenuVisibility();
-}
-
 function setActiveLeaderPanel(panel) {
   activeLeaderPanel =
     panel === "ccli" || panel === "info" || panel === "selection" || panel === "none" ? panel : "setlist";
@@ -131,12 +118,12 @@ function setActiveLeaderPanel(panel) {
   setlistPanel.hidden = activeLeaderPanel !== "setlist";
   ccliLogPanel.hidden = activeLeaderPanel !== "ccli";
   showSelectionPanelButton.classList.toggle(
-    "leader-panel-menu-item-active",
+    "app-menu-item-active",
     activeLeaderPanel === "selection",
   );
-  showInfoPanelButton.classList.toggle("leader-panel-menu-item-active", activeLeaderPanel === "info");
-  showSetlistPanelButton.classList.toggle("leader-panel-menu-item-active", activeLeaderPanel === "setlist");
-  showCcliLogPanelButton.classList.toggle("leader-panel-menu-item-active", activeLeaderPanel === "ccli");
+  showInfoPanelButton.classList.toggle("app-menu-item-active", activeLeaderPanel === "info");
+  showSetlistPanelButton.classList.toggle("app-menu-item-active", activeLeaderPanel === "setlist");
+  showCcliLogPanelButton.classList.toggle("app-menu-item-active", activeLeaderPanel === "ccli");
   showSelectionPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "selection"));
   showInfoPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "info"));
   showSetlistPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "setlist"));
@@ -1896,32 +1883,22 @@ addCurrentSongButton.addEventListener("click", () => {
   addCurrentSongToSetlist();
 });
 
-applyLeaderPanelMenuVisibility();
 setActiveLeaderPanel(activeLeaderPanel);
-
-leaderPanelMenuButton.addEventListener("click", () => {
-  isLeaderPanelMenuOpen = !isLeaderPanelMenuOpen;
-  applyLeaderPanelMenuVisibility();
-});
 
 showSetlistPanelButton.addEventListener("click", () => {
   setActiveLeaderPanel(activeLeaderPanel === "setlist" ? "none" : "setlist");
-  closeLeaderPanelMenu();
 });
 
 showCcliLogPanelButton.addEventListener("click", () => {
   setActiveLeaderPanel(activeLeaderPanel === "ccli" ? "none" : "ccli");
-  closeLeaderPanelMenu();
 });
 
 showInfoPanelButton.addEventListener("click", () => {
   setActiveLeaderPanel(activeLeaderPanel === "info" ? "none" : "info");
-  closeLeaderPanelMenu();
 });
 
 showSelectionPanelButton.addEventListener("click", () => {
   setActiveLeaderPanel(activeLeaderPanel === "selection" ? "none" : "selection");
-  closeLeaderPanelMenu();
 });
 
 setlistGenerateButton.addEventListener("click", () => {
@@ -2038,23 +2015,13 @@ songContent.addEventListener("click", (event) => {
   }
 });
 
-document.addEventListener("click", (event) => {
-  if (
-    isLeaderPanelMenuOpen &&
-    !leaderPanelMenu.contains(event.target) &&
-    !leaderPanelMenuButton.contains(event.target)
-  ) {
-    closeLeaderPanelMenu();
-  }
-});
-
 window.addEventListener("keydown", (event) => {
   if (event.repeat) {
     return;
   }
 
-  if (event.key === "Escape" && isLeaderPanelMenuOpen) {
-    closeLeaderPanelMenu();
+  // Song controls (space, arrows, chord delete) pause while the menu is open.
+  if (window.appMenu?.isOpen()) {
     return;
   }
 

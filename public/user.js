@@ -3,8 +3,6 @@ const songMeta = document.getElementById("song-meta");
 const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
 const connectionStatus = document.getElementById("connection-status");
-const openUserMenuButton = document.getElementById("open-user-menu-button");
-const userMenuPanel = document.getElementById("user-menu-panel");
 const showChordsToggle = document.getElementById("show-chords");
 const openPickPanelButton = document.getElementById("open-pick-panel-button");
 const userPickPanel = document.getElementById("user-pick-panel");
@@ -22,7 +20,6 @@ let lastScrollTimestamp = null;
 let scrollPosition = 0;
 let setList = [];
 let eligiblePickSongs = [];
-let isUserMenuOpen = false;
 let isPickPanelOpen = false;
 let isSubmittingPick = false;
 
@@ -339,21 +336,6 @@ function setPickStatus(text, isError = false) {
   pickPanelStatus.classList.toggle("pill-error", isError);
 }
 
-function applyUserMenuVisibility() {
-  userMenuPanel.hidden = !isUserMenuOpen;
-  openUserMenuButton.setAttribute("aria-expanded", String(isUserMenuOpen));
-}
-
-function openUserMenu() {
-  isUserMenuOpen = true;
-  applyUserMenuVisibility();
-}
-
-function closeUserMenu() {
-  isUserMenuOpen = false;
-  applyUserMenuVisibility();
-}
-
 function isSongAlreadyPicked(songId) {
   return setList.some((entry) => entry.songId === songId);
 }
@@ -508,18 +490,7 @@ window.addEventListener("resize", () => {
   }
 });
 
-openUserMenuButton.addEventListener("click", () => {
-  if (isUserMenuOpen) {
-    closeUserMenu();
-    return;
-  }
-
-  openUserMenu();
-});
-
 openPickPanelButton.addEventListener("click", () => {
-  closeUserMenu();
-
   if (isPickPanelOpen) {
     closePickPanel();
     return;
@@ -534,22 +505,6 @@ closePickPanelButton.addEventListener("click", () => {
 
 pickSongSearch.addEventListener("input", () => {
   renderPickSongList();
-});
-
-document.addEventListener("click", (event) => {
-  if (
-    isUserMenuOpen &&
-    !userMenuPanel.contains(event.target) &&
-    !openUserMenuButton.contains(event.target)
-  ) {
-    closeUserMenu();
-  }
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    closeUserMenu();
-  }
 });
 
 function connect() {

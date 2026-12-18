@@ -7,9 +7,35 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <button
+      id="app-menu-button"
+      class="app-menu-button"
+      type="button"
+      aria-haspopup="dialog"
+      aria-controls="app-menu"
+      aria-expanded="false"
+      aria-label="Open menu"
+    >
+      <span class="app-menu-button-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <dialog id="app-menu" class="app-menu" aria-labelledby="app-menu-title">
+      <div class="app-menu-body">
+        <div class="app-menu-header">
+          <h2 id="app-menu-title" class="app-menu-title">Menu</h2>
+          <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
+        </div>
+        <nav class="app-menu-section" aria-labelledby="app-menu-pages-heading">
+          <p id="app-menu-pages-heading" class="eyebrow">Pages</p>
+          <a class="app-menu-item" href="/">Home</a>
+          <a class="app-menu-item" href="/leader.html">Leader</a>
+          <a class="app-menu-item" href="/editor.html">Song editor</a>
+          <a class="app-menu-item" href="/user.html">Audience view</a>
+        </nav>
+      </div>
+    </dialog>
     <div class="app-shell editor-shell">
       <aside class="sidebar editor-sidebar">
-        <div>
+        <div class="app-menu-clearance">
           <p class="eyebrow">Song Editor</p>
           <h1>Manage songs</h1>
           <p class="muted">Create a new song or update an existing one in SQLite.</p>
@@ -24,7 +50,6 @@
           <span>Only show songs needing initial edit</span>
         </label>
         <div id="song-list" class="song-list" aria-live="polite"></div>
-        <a class="text-link" href="/leader.html">Open the leader view</a>
       </aside>
       <main class="song-stage editor-stage">
         <header class="song-header editor-header">
@@ -135,6 +160,7 @@ How sweet the sound..."
         </form>
       </main>
     </div>
+    <script src="/app-menu.js" defer></script>
     <script src="/editor.js" defer></script>
   </body>
 </html>

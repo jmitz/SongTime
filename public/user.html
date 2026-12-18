@@ -7,38 +7,41 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body class="user-page">
+    <button
+      id="app-menu-button"
+      class="app-menu-button"
+      type="button"
+      aria-haspopup="dialog"
+      aria-controls="app-menu"
+      aria-expanded="false"
+      aria-label="Open menu"
+    >
+      <span class="app-menu-button-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <dialog id="app-menu" class="app-menu" aria-labelledby="app-menu-title">
+      <div class="app-menu-body">
+        <div class="app-menu-header">
+          <h2 id="app-menu-title" class="app-menu-title">Menu</h2>
+          <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
+        </div>
+        <section class="app-menu-section" aria-label="Audience options">
+          <button id="open-pick-panel-button" class="app-menu-item" type="button" data-menu-close>Pick songs</button>
+          <label class="toggle app-menu-toggle">
+            <input id="show-chords" type="checkbox" />
+            <span>Show chords</span>
+          </label>
+        </section>
+      </div>
+    </dialog>
     <div class="app-shell user-shell">
       <main class="song-stage">
         <header class="song-header">
-          <div>
+          <div class="app-menu-clearance">
             <h1 id="song-title">Loading...</h1>
             <p id="song-meta" class="song-meta"></p>
             <p id="section-label" class="section-label" hidden></p>
           </div>
           <div class="user-toolbar">
-            <div class="user-menu-shell">
-              <button
-                id="open-user-menu-button"
-                class="button button-secondary user-menu-button"
-                type="button"
-                aria-expanded="false"
-                aria-controls="user-menu-panel"
-                aria-label="Open audience options"
-              >
-                <span class="user-menu-button-lines" aria-hidden="true">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </span>
-              </button>
-              <div id="user-menu-panel" class="user-menu-panel" hidden>
-                <button id="open-pick-panel-button" class="pill pill-button" type="button">Pick songs</button>
-                <label class="toggle">
-                  <input id="show-chords" type="checkbox" />
-                  <span>Show chords</span>
-                </label>
-              </div>
-            </div>
             <div class="pill" id="connection-status">Connecting...</div>
           </div>
         </header>
@@ -66,6 +69,7 @@
         </aside>
       </main>
     </div>
+    <script src="/app-menu.js" defer></script>
     <script src="/song-render.js" defer></script>
     <script src="/user.js" defer></script>
   </body>
