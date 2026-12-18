@@ -4,21 +4,14 @@ const songMeta = document.getElementById("song-meta");
 const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
 const scrollSpeedDisplay = document.getElementById("scroll-speed-display");
+const nextSongLabel = document.getElementById("next-song-label");
 const addCurrentSongButton = document.getElementById("add-current-song-button");
-const showSetlistPanelButton = document.getElementById("show-setlist-panel-button");
-const showCcliLogPanelButton = document.getElementById("show-ccli-log-panel-button");
-const showInfoPanelButton = document.getElementById("show-info-panel-button");
-const showSelectionPanelButton = document.getElementById("show-selection-panel-button");
-const leaderSelectionPanel = document.getElementById("leader-selection-panel");
-const leaderInfoPanel = document.getElementById("leader-info-panel");
-const setlistPanel = document.getElementById("setlist-panel");
 const setlistGenerateButton = document.getElementById("setlist-generate-button");
 const setlistClearButton = document.getElementById("setlist-clear-button");
 const setlistPerformingToggle = document.getElementById("setlist-performing-toggle");
 const setlistStopPerformingButton = document.getElementById("setlist-stop-performing-button");
 const setlistStatus = document.getElementById("setlist-status");
 const setlistList = document.getElementById("setlist-list");
-const ccliLogPanel = document.getElementById("ccli-log-panel");
 const ccliLogStatus = document.getElementById("ccli-log-status");
 const ccliLogList = document.getElementById("ccli-log-list");
 const copyCcliLogButton = document.getElementById("copy-ccli-log-button");
@@ -70,18 +63,9 @@ let suppressSetlistClickSongId = null;
 const MAX_LEADER_SECTION_LINES = 6;
 const MIN_SWIPE_DISTANCE = 48;
 const MAX_SWIPE_OFF_AXIS = 42;
-const LEADER_PANEL_STORAGE_KEY = "songlist-leader-panel";
 const SCROLL_SPEED_STEP = 1;
 const MAX_SCROLL_SPEED = 60;
 let swipeState = null;
-const storedLeaderPanel = window.localStorage.getItem(LEADER_PANEL_STORAGE_KEY);
-let activeLeaderPanel =
-  storedLeaderPanel === "ccli" ||
-  storedLeaderPanel === "info" ||
-  storedLeaderPanel === "selection" ||
-  storedLeaderPanel === "none"
-    ? storedLeaderPanel
-    : "setlist";
 
 function getSongStatusColor(song) {
   if (!song?.audit?.initial) {
@@ -107,31 +91,6 @@ function setSetlistStatus(message, isError = false) {
 function setCcliLogStatus(message, isError = false) {
   ccliLogStatus.textContent = message;
   ccliLogStatus.classList.toggle("pill-error", isError);
-}
-
-function setActiveLeaderPanel(panel) {
-  activeLeaderPanel =
-    panel === "ccli" || panel === "info" || panel === "selection" || panel === "none" ? panel : "setlist";
-  window.localStorage.setItem(LEADER_PANEL_STORAGE_KEY, activeLeaderPanel);
-  leaderSelectionPanel.hidden = activeLeaderPanel !== "selection";
-  leaderInfoPanel.hidden = activeLeaderPanel !== "info";
-  setlistPanel.hidden = activeLeaderPanel !== "setlist";
-  ccliLogPanel.hidden = activeLeaderPanel !== "ccli";
-  showSelectionPanelButton.classList.toggle(
-    "app-menu-item-active",
-    activeLeaderPanel === "selection",
-  );
-  showInfoPanelButton.classList.toggle("app-menu-item-active", activeLeaderPanel === "info");
-  showSetlistPanelButton.classList.toggle("app-menu-item-active", activeLeaderPanel === "setlist");
-  showCcliLogPanelButton.classList.toggle("app-menu-item-active", activeLeaderPanel === "ccli");
-  showSelectionPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "selection"));
-  showInfoPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "info"));
-  showSetlistPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "setlist"));
-  showCcliLogPanelButton.setAttribute("aria-pressed", String(activeLeaderPanel === "ccli"));
-  showSelectionPanelButton.textContent = `${activeLeaderPanel === "selection" ? "✓ " : ""}Selection/Edit`;
-  showInfoPanelButton.textContent = `${activeLeaderPanel === "info" ? "✓ " : ""}Info`;
-  showSetlistPanelButton.textContent = `${activeLeaderPanel === "setlist" ? "✓ " : ""}Set List`;
-  showCcliLogPanelButton.textContent = `${activeLeaderPanel === "ccli" ? "✓ " : ""}CCLI Log`;
 }
 
 function getActiveSetlistIndex(songId = currentSong?.id) {
@@ -164,6 +123,7 @@ function applyPerformingMode() {
   // Performing hides the set-list controls, so this is the way back out.
   setlistStopPerformingButton.hidden = !active;
   document.body.classList.toggle("performing-mode", active);
+  renderNextSong();
 }
 
 function getNextSetlistSongId(currentSongId = currentSong?.id) {
@@ -182,6 +142,18 @@ function getPreviousSetlistSongId(currentSongId = currentSong?.id) {
   }
 
   return setList[activeIndex - 1]?.songId ?? null;
+}
+
+function renderNextSong() {
+  if (!isSetlistNavigationActive()) {
+    nextSongLabel.hidden = true;
+    return;
+  }
+
+  const activeIndex = getActiveSetlistIndex();
+  const next = activeIndex < 0 ? setList[0] : setList[activeIndex + 1];
+  nextSongLabel.textContent = next ? `Next: ${next.title}` : "Last song in the set";
+  nextSongLabel.hidden = false;
 }
 
 function goLiveToSong(songId) {
@@ -887,6 +859,7 @@ function renderSong(song, section) {
   currentSection = section;
   songTitle.textContent = song.title;
   songMeta.textContent = formatSongMeta(song);
+  renderNextSong();
   if (!section) {
     sectionLabel.textContent = "";
     songContent.classList.toggle("leader-content-editing", false);
@@ -964,6 +937,7 @@ function renderSongOptions(songs) {
 }
 
 function renderSetlist() {
+  renderNextSong();
   setlistList.innerHTML = "";
   const activeIndex = getActiveSetlistIndex();
   const visibleEntries = setList.filter((entry, index) => !isPerformingMode() || activeIndex < 0 || index >= activeIndex);
@@ -1000,6 +974,7 @@ function renderSetlist() {
       }
 
       goLiveToSong(entry.songId);
+      window.appMenu?.close();
     });
     item.addEventListener("dragstart", (event) => {
       if (isSavingSetlist) {
@@ -1883,24 +1858,6 @@ addCurrentSongButton.addEventListener("click", () => {
   addCurrentSongToSetlist();
 });
 
-setActiveLeaderPanel(activeLeaderPanel);
-
-showSetlistPanelButton.addEventListener("click", () => {
-  setActiveLeaderPanel(activeLeaderPanel === "setlist" ? "none" : "setlist");
-});
-
-showCcliLogPanelButton.addEventListener("click", () => {
-  setActiveLeaderPanel(activeLeaderPanel === "ccli" ? "none" : "ccli");
-});
-
-showInfoPanelButton.addEventListener("click", () => {
-  setActiveLeaderPanel(activeLeaderPanel === "info" ? "none" : "info");
-});
-
-showSelectionPanelButton.addEventListener("click", () => {
-  setActiveLeaderPanel(activeLeaderPanel === "selection" ? "none" : "selection");
-});
-
 setlistGenerateButton.addEventListener("click", () => {
   generateSetlistFromCheckedSongs();
 });
@@ -1939,6 +1896,7 @@ editModeButton.addEventListener("click", () => {
     disableEditMode();
   } else {
     enableEditMode();
+    if (isEditModeEnabled()) window.appMenu?.close();
   }
 
   if (currentSong && currentSection) {

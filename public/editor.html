@@ -21,54 +21,61 @@
     <dialog id="app-menu" class="app-menu" aria-labelledby="app-menu-title">
       <div class="app-menu-body">
         <div class="app-menu-header">
-          <h2 id="app-menu-title" class="app-menu-title">Menu</h2>
+          <h2 id="app-menu-title" class="app-menu-title">Song Editor</h2>
           <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
         </div>
-        <nav class="app-menu-section" aria-labelledby="app-menu-pages-heading">
-          <p id="app-menu-pages-heading" class="eyebrow">Pages</p>
-          <a class="app-menu-item" href="/">Home</a>
-          <a class="app-menu-item" href="/leader.html">Leader</a>
-          <a class="app-menu-item" href="/editor.html">Song editor</a>
-          <a class="app-menu-item" href="/user.html">Audience view</a>
-        </nav>
+
+        <details class="drawer-section" data-section="actions" open>
+          <summary>Song</summary>
+          <div class="drawer-section-body editor-control-actions">
+            <button id="save-song-button" class="button" type="submit" form="song-form" data-menu-close>Save song</button>
+            <button id="editor-add-section-button" class="button button-secondary" type="button" data-menu-close>Add section</button>
+            <button id="delete-song-button" class="button button-danger" type="button" data-menu-close>Delete song</button>
+          </div>
+        </details>
+
+        <details class="drawer-section" data-section="library" open>
+          <summary>Song library</summary>
+          <div class="drawer-section-body">
+            <button id="new-song-button" class="button button-secondary" type="button" data-menu-close>Add new song</button>
+            <label class="field">
+              <input id="song-search" type="search" placeholder="Filter by title" aria-label="Filter songs by title" />
+            </label>
+            <label class="toggle">
+              <input id="initial-filter-input" type="checkbox" checked />
+              <span>Only show songs needing initial edit</span>
+            </label>
+            <div id="song-list" class="song-list" aria-live="polite"></div>
+          </div>
+        </details>
+
+        <details class="drawer-section" data-section="system">
+          <summary>System</summary>
+          <div class="drawer-section-body">
+            <button id="shutdown-system-button" class="button button-secondary" type="button" data-menu-close>Shut down system</button>
+          </div>
+        </details>
+
+        <details class="drawer-section" data-section="pages">
+          <summary>Pages</summary>
+          <nav class="drawer-section-body app-menu-section" aria-label="Pages">
+            <a class="app-menu-item" href="/">Home</a>
+            <a class="app-menu-item" href="/leader.html">Leader</a>
+            <a class="app-menu-item" href="/editor.html">Song editor</a>
+            <a class="app-menu-item" href="/user.html">Audience view</a>
+          </nav>
+        </details>
       </div>
     </dialog>
     <div class="app-shell editor-shell">
-      <aside class="sidebar editor-sidebar">
-        <div class="app-menu-clearance">
-          <p class="eyebrow">Song Editor</p>
-          <h1>Manage songs</h1>
-          <p class="muted">Create a new song or update an existing one in SQLite.</p>
-        </div>
-        <button id="new-song-button" class="button button-secondary" type="button">Add new song</button>
-        <label class="field">
-          <span>Song library</span>
-          <input id="song-search" type="search" placeholder="Filter by title" />
-        </label>
-        <label class="toggle">
-          <input id="initial-filter-input" type="checkbox" checked />
-          <span>Only show songs needing initial edit</span>
-        </label>
-        <div id="song-list" class="song-list" aria-live="polite"></div>
-      </aside>
       <main class="song-stage editor-stage">
         <header class="song-header editor-header">
-          <div>
+          <div class="app-menu-clearance">
             <p id="editor-mode-label" class="eyebrow">Add Song</p>
-            <h2 id="editor-title">New song</h2>
-            <p class="section-label">Save changes to update the shared song library.</p>
+            <h1 id="editor-title" class="editor-title">New song</h1>
           </div>
+          <div id="save-status" class="pill" role="status">Loading songs...</div>
         </header>
-
-        <aside id="editor-control-panel" class="editor-control-panel">
-          <div id="save-status" class="pill">Loading songs...</div>
-          <div class="editor-control-actions">
-            <button id="save-song-button" class="button" type="submit" form="song-form">Save song</button>
-            <button id="delete-song-button" class="button button-danger" type="button">Delete song</button>
-            <button id="editor-add-section-button" class="button button-secondary" type="button">Add section</button>
-            <button id="shutdown-system-button" class="button button-secondary" type="button">Shut down system</button>
-          </div>
-        </aside>
 
         <form id="song-form" class="editor-form">
           <label class="field">

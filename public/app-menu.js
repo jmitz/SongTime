@@ -1,6 +1,8 @@
-// Shared hamburger menu: a button in the page's upper-left corner opens
-// <dialog id="app-menu"> as a modal. It closes with its close button, Escape,
-// a click on the backdrop, or after any entry marked data-menu-close is used.
+// Shared drawer menu: the button in the page's upper-left corner opens
+// <dialog id="app-menu"> as a modal drawer on the left side of the screen.
+// It closes with its close button, Escape, a click on the backdrop, or after
+// any control marked data-menu-close is used. Collapsible sections
+// (<details data-section>) remember whether they were open, per page.
 (() => {
   const button = document.getElementById("app-menu-button");
   const dialog = document.getElementById("app-menu");
@@ -30,6 +32,23 @@
     if (new URL(link.href).pathname.replace(/\/index\.html$/, "/") === here) {
       link.setAttribute("aria-current", "page");
     }
+  }
+
+  for (const section of dialog.querySelectorAll("details[data-section]")) {
+    const key = `songtime-drawer:${here}:${section.dataset.section}`;
+    try {
+      const stored = window.localStorage.getItem(key);
+      if (stored !== null) section.open = stored === "open";
+    } catch {
+      // Storage can be unavailable (private windows); sections keep their defaults.
+    }
+    section.addEventListener("toggle", () => {
+      try {
+        window.localStorage.setItem(key, section.open ? "open" : "closed");
+      } catch {
+        // Not remembered this time; nothing else depends on it.
+      }
+    });
   }
 
   window.appMenu = { open, close, isOpen: () => dialog.open };

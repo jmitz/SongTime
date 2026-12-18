@@ -4,9 +4,6 @@ const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
 const connectionStatus = document.getElementById("connection-status");
 const showChordsToggle = document.getElementById("show-chords");
-const openPickPanelButton = document.getElementById("open-pick-panel-button");
-const userPickPanel = document.getElementById("user-pick-panel");
-const closePickPanelButton = document.getElementById("close-pick-panel-button");
 const pickSongSearch = document.getElementById("pick-song-search");
 const pickPanelStatus = document.getElementById("pick-panel-status");
 const pickSongList = document.getElementById("pick-song-list");
@@ -20,11 +17,9 @@ let lastScrollTimestamp = null;
 let scrollPosition = 0;
 let setList = [];
 let eligiblePickSongs = [];
-let isPickPanelOpen = false;
 let isSubmittingPick = false;
 
 const STORAGE_KEY = "songlist-show-chords";
-const PICK_PANEL_STORAGE_KEY = "songlist-user-pick-panel-open";
 const MAX_SCROLL_SPEED = 60;
 function getShowChords() {
   return showChordsToggle.checked;
@@ -340,23 +335,6 @@ function isSongAlreadyPicked(songId) {
   return setList.some((entry) => entry.songId === songId);
 }
 
-function applyPickPanelVisibility() {
-  userPickPanel.hidden = !isPickPanelOpen;
-  openPickPanelButton.setAttribute("aria-expanded", String(isPickPanelOpen));
-}
-
-function openPickPanel() {
-  isPickPanelOpen = true;
-  window.localStorage.setItem(PICK_PANEL_STORAGE_KEY, "true");
-  applyPickPanelVisibility();
-}
-
-function closePickPanel() {
-  isPickPanelOpen = false;
-  window.localStorage.setItem(PICK_PANEL_STORAGE_KEY, "false");
-  applyPickPanelVisibility();
-}
-
 function getFilteredPickSongs() {
   const query = (pickSongSearch.value || "").trim().toLowerCase();
   if (!query) {
@@ -474,8 +452,6 @@ async function suggestSong(songId) {
 }
 
 showChordsToggle.checked = window.localStorage.getItem(STORAGE_KEY) === "true";
-isPickPanelOpen = window.localStorage.getItem(PICK_PANEL_STORAGE_KEY) === "true";
-applyPickPanelVisibility();
 
 showChordsToggle.addEventListener("change", () => {
   window.localStorage.setItem(STORAGE_KEY, String(showChordsToggle.checked));
@@ -488,19 +464,6 @@ window.addEventListener("resize", () => {
   if (currentSong && currentSection && !getShowChords()) {
     updateChordlessLayout();
   }
-});
-
-openPickPanelButton.addEventListener("click", () => {
-  if (isPickPanelOpen) {
-    closePickPanel();
-    return;
-  }
-
-  openPickPanel();
-});
-
-closePickPanelButton.addEventListener("click", () => {
-  closePickPanel();
 });
 
 pickSongSearch.addEventListener("input", () => {

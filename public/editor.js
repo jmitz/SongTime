@@ -486,6 +486,7 @@ function renderSongList() {
     button.classList.add(getSongStatusTone(song));
     button.classList.toggle("active", song.id === activeSongId);
     button.addEventListener("click", () => {
+      window.appMenu?.close();
       loadSong(song.id).catch((error) => {
         setStatus(error.message, true);
       });

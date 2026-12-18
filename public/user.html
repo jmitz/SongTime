@@ -21,16 +21,24 @@
     <dialog id="app-menu" class="app-menu" aria-labelledby="app-menu-title">
       <div class="app-menu-body">
         <div class="app-menu-header">
-          <h2 id="app-menu-title" class="app-menu-title">Menu</h2>
+          <h2 id="app-menu-title" class="app-menu-title">Options</h2>
           <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
         </div>
-        <section class="app-menu-section" aria-label="Audience options">
-          <button id="open-pick-panel-button" class="app-menu-item" type="button" data-menu-close>Pick songs</button>
-          <label class="toggle app-menu-toggle">
-            <input id="show-chords" type="checkbox" />
-            <span>Show chords</span>
-          </label>
-        </section>
+        <label class="toggle app-menu-toggle">
+          <input id="show-chords" type="checkbox" />
+          <span>Show chords</span>
+        </label>
+
+        <details class="drawer-section" data-section="picks" open>
+          <summary>Suggest a song</summary>
+          <div class="drawer-section-body">
+            <label class="field">
+              <input id="pick-song-search" type="search" placeholder="Filter by title or author" aria-label="Filter songs" />
+            </label>
+            <div id="pick-panel-status" class="pill">Loading songs...</div>
+            <div id="pick-song-list" class="user-pick-list" aria-live="polite"></div>
+          </div>
+        </details>
       </div>
     </dialog>
     <div class="app-shell user-shell">
@@ -46,27 +54,6 @@
           </div>
         </header>
         <section id="song-content" class="song-content user-content"></section>
-        <aside id="user-pick-panel" class="user-pick-panel" hidden>
-          <div class="user-pick-panel-header">
-            <div>
-              <p class="eyebrow">Audience Picks</p>
-              <h2>Suggest a song</h2>
-            </div>
-            <button
-              id="close-pick-panel-button"
-              class="setlist-close-button"
-              type="button"
-              aria-label="Close song pick dialog"
-            >
-              ×
-            </button>
-          </div>
-          <label class="field">
-            <input id="pick-song-search" type="search" placeholder="Filter by title or author" />
-          </label>
-          <div id="pick-panel-status" class="pill">Loading songs...</div>
-          <div id="pick-song-list" class="user-pick-list" aria-live="polite"></div>
-        </aside>
       </main>
     </div>
     <script src="/app-menu.js" defer></script>
