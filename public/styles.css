@@ -983,6 +983,9 @@ body.user-page .user-content {
   display: grid;
   align-content: start;
   gap: 24px;
+  /* .song-stage is viewport-height with hidden overflow for the leader and
+     user views; the editor form is taller, so it scrolls within the stage. */
+  overflow-y: auto;
 }
 
 .editor-header {
