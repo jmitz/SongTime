@@ -127,6 +127,35 @@ python3 song_editor.py --db /path/to/songlist.db
 If the Node or Docker app is already running, restart it after editing with this tool so its in-memory song list reloads from SQLite.
 For an existing database with the old performance-history schema, start the updated Node app once before using the Python editor. The Python editor refuses the old cascading-delete schema to protect performance history.
 
+## Raspberry Pi Host
+
+The Pi (`songtime.local`, SSH alias `songtime` on Rainier) runs SongTime directly under Node as the `songtime` systemd service on port 3000.
+
+- One-time setup on the Pi: copy the app with `./scripts/deploy-pi.sh`, put `.env` in `~/SongTime`, then run `ssh -t songtime sudo bash ~/SongTime/scripts/pi-setup.sh`. It installs Node, enables the service, restricts SSH to key login, and lets the app user stop, start and restart `songtime` without a password.
+- Update the Pi's code: `./scripts/deploy-pi.sh`. It never overwrites the Pi's `data/` or `.env`.
+
+## Sync With the Raspberry Pi
+
+Rainier holds the master song library. The Pi can be edited on its own (for example at an event without network access) and synced later from Rainier:
+
+```bash
+node scripts/sync-pi.js --init      # first time only: gives the Pi Rainier's database
+node scripts/sync-pi.js --dry-run   # shows what a sync would change; changes nothing
+node scripts/sync-pi.js             # merges the Pi's changes, then copies the result back
+```
+
+- The sync stops SongTime on both machines while it swaps databases and starts them again afterwards. Run it when nobody is using either app.
+- It is a three-way merge against the library both machines had after the previous sync (`data/sync/pi-base.db`). A change made on only one machine is kept. When both machines changed the same song, review flags or set list differently, Rainier's version wins and the Pi's version is saved to `data/sync/conflicts-<time>.json`.
+- Songs added on the Pi keep their ID if it is free on Rainier, otherwise they get a new one; set lists and performance history follow.
+- Performance history from the Pi is always added. A sync never deletes performance history, even if it was cleared on one machine.
+- Songbook numbers are managed on Rainier only; changes to them on the Pi are reported, not copied.
+- Every sync backs up both databases to `data/sync/backups/` first. `data/sync/` is ignored by Git.
+- If the Pi was set up before syncing existed, allow the stop/start commands once:
+
+  ```bash
+  ssh -t songtime "printf '%s\\n' 'jdmitz ALL=(root) NOPASSWD: /usr/bin/systemctl restart songtime, /usr/bin/systemctl status songtime, /usr/bin/systemctl stop songtime, /usr/bin/systemctl start songtime' > /tmp/songtime.sudoers && sudo visudo -cf /tmp/songtime.sudoers && sudo install -m 440 -o root -g root /tmp/songtime.sudoers /etc/sudoers.d/songtime"
+  ```
+
 ## Continuous Integration
 
 - `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.

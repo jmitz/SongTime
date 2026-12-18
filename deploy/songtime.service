@@ -1,0 +1,28 @@
+[Unit]
+Description=SongTime realtime songbook
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=jdmitz
+Group=jdmitz
+WorkingDirectory=/home/jdmitz/SongTime
+# ADMIN_PASSWORD (and optional PUBLIC_HOST, PUBLIC_ORIGIN) come from .env.
+EnvironmentFile=/home/jdmitz/SongTime/.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+ExecStart=/usr/bin/node server.js
+# The editor's "Shut down system" button exits cleanly and stays stopped;
+# crashes restart automatically.
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/jdmitz/SongTime/data
+
+[Install]
+WantedBy=multi-user.target
