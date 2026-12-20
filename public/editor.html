@@ -25,15 +25,6 @@
           <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
         </div>
 
-        <details class="drawer-section" data-section="actions" open>
-          <summary>Song</summary>
-          <div class="drawer-section-body editor-control-actions">
-            <button id="save-song-button" class="button" type="submit" form="song-form" data-menu-close>Save song</button>
-            <button id="editor-add-section-button" class="button button-secondary" type="button" data-menu-close>Add section</button>
-            <button id="delete-song-button" class="button button-danger" type="button" data-menu-close>Delete song</button>
-          </div>
-        </details>
-
         <details class="drawer-section" data-section="library" open>
           <summary>Song library</summary>
           <div class="drawer-section-body">
@@ -163,6 +154,11 @@ How sweet the sound..."
               </div>
             </div>
             <div id="sections-container" class="sections-container"></div>
+            <div class="editor-bottom-actions">
+              <button id="editor-add-section-button" class="button button-secondary" type="button">Add section</button>
+              <button id="save-song-button" class="button" type="submit">Save song</button>
+              <button id="delete-song-button" class="button button-danger" type="button">Delete song</button>
+            </div>
           </section>
         </form>
       </main>
