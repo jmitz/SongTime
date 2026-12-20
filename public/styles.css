@@ -567,6 +567,24 @@ body.user-page .song-stage {
   font-weight: 700;
 }
 
+/* The scroll pill and, while performing, the next song share the header's
+   right side, leaving the title its own column. */
+.song-header-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  max-width: 60%;
+  text-align: right;
+}
+
+.song-header-side .next-song-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .app-menu-header {
   display: flex;
   align-items: center;
@@ -725,7 +743,7 @@ body.user-page .song-stage {
 
 .leader-edit-panel {
   position: fixed;
-  left: 20px;
+  right: 20px;
   bottom: 20px;
   z-index: 20;
   display: grid;
@@ -743,9 +761,25 @@ body.user-page .song-stage {
 
 .leader-edit-panel-header {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 12px;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.leader-edit-panel-dragging .leader-edit-panel-header {
+  cursor: grabbing;
+}
+
+/* Six dots: the handle for dragging the chord toolbar. */
+.leader-edit-grip {
+  width: 10px;
+  height: 16px;
+  background-image: radial-gradient(circle, var(--muted) 1.5px, transparent 1.7px);
+  background-size: 5px 5.33px;
+  opacity: 0.7;
 }
 
 .leader-edit-close {
@@ -1184,17 +1218,15 @@ body.user-page .user-content {
     min-height: 0;
   }
 
-  .leader-edit-panel {
-    position: static;
-    width: 100%;
-    max-height: none;
-    margin: 0 0 20px;
-  }
-
   .editor-sections-header,
   .section-card-header,
   .song-header {
     flex-direction: column;
+  }
+
+  /* The leader's header keeps the next song on the right at every width. */
+  .leader-shell .song-header {
+    flex-direction: row;
   }
 
   .setlist-actions {
@@ -1249,6 +1281,12 @@ body.user-page .user-content {
     flex: 1;
     min-width: 0;
     min-height: 40px;
+  }
+
+  .song-header-side {
+    align-items: flex-end;
+    max-width: 45%;
+    text-align: right;
   }
 
   .song-header .eyebrow {
@@ -1325,7 +1363,11 @@ body.user-page .user-content {
   }
 
   .leader-edit-panel {
-    margin-bottom: 8px;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+    width: min(320px, calc(100vw - 20px));
+    max-height: calc(100dvh - 20px);
     padding: 12px;
   }
 

@@ -1,7 +1,6 @@
 const songSelect = document.getElementById("song-select");
 const songTitle = document.getElementById("song-title");
 const songMeta = document.getElementById("song-meta");
-const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
 const scrollSpeedValue = document.getElementById("scroll-speed-value");
 const nextSongLabel = document.getElementById("next-song-label");
@@ -623,6 +622,10 @@ function updateEditControls() {
   songLockedToggle.disabled = enabled || isSaving || isUpdatingLock || !currentSong;
   songLockedToggle.checked = locked;
   leaderEditPanel.hidden = !enabled;
+  if (enabled && leaderEditPanel.style.left) {
+    // A dragged panel may be off screen after the window changed size.
+    placeEditPanel(leaderEditPanel.offsetLeft, leaderEditPanel.offsetTop);
+  }
   leaderEditActions.hidden = !enabled;
   closeEditPanelButton.disabled = isSaving;
   newChordInput.disabled = !enabled || isSaving || locked;
@@ -861,18 +864,12 @@ function renderSong(song, section) {
   songMeta.textContent = formatSongMeta(song);
   renderNextSong();
   if (!section) {
-    sectionLabel.textContent = "";
     songContent.classList.toggle("leader-content-editing", false);
     songContent.replaceChildren();
     syncEditPanel();
     return;
   }
 
-  sectionLabel.textContent = isEditModeEnabled()
-    ? currentSection
-      ? `Editing ${formatSectionLabel(currentSection)}`
-      : "All sections"
-    : formatSectionLabel(section);
   songContent.classList.toggle("leader-content-editing", isEditModeEnabled());
 
   if (isEditModeEnabled()) {
@@ -1905,6 +1902,51 @@ editModeButton.addEventListener("click", () => {
   }
 
   syncEditPanel();
+});
+
+// The chord toolbar starts in the lower-right corner and can be dragged by
+// its header. It stays where it was left, kept inside the window.
+const editDragHandle = document.getElementById("leader-edit-drag-handle");
+const EDIT_PANEL_MARGIN = 8;
+let editPanelDrag = null;
+
+function placeEditPanel(left, top) {
+  const maxLeft = Math.max(EDIT_PANEL_MARGIN, window.innerWidth - leaderEditPanel.offsetWidth - EDIT_PANEL_MARGIN);
+  const maxTop = Math.max(EDIT_PANEL_MARGIN, window.innerHeight - leaderEditPanel.offsetHeight - EDIT_PANEL_MARGIN);
+  leaderEditPanel.style.left = `${Math.min(Math.max(left, EDIT_PANEL_MARGIN), maxLeft)}px`;
+  leaderEditPanel.style.top = `${Math.min(Math.max(top, EDIT_PANEL_MARGIN), maxTop)}px`;
+  leaderEditPanel.style.right = "auto";
+  leaderEditPanel.style.bottom = "auto";
+}
+
+editDragHandle.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || event.target.closest("button")) return;
+  const rect = leaderEditPanel.getBoundingClientRect();
+  editPanelDrag = { pointerId: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+  editDragHandle.setPointerCapture(event.pointerId);
+  leaderEditPanel.classList.add("leader-edit-panel-dragging");
+  event.preventDefault();
+});
+
+editDragHandle.addEventListener("pointermove", (event) => {
+  if (!editPanelDrag || event.pointerId !== editPanelDrag.pointerId) return;
+  placeEditPanel(event.clientX - editPanelDrag.dx, event.clientY - editPanelDrag.dy);
+});
+
+function endEditPanelDrag(event) {
+  if (!editPanelDrag || event.pointerId !== editPanelDrag.pointerId) return;
+  editPanelDrag = null;
+  leaderEditPanel.classList.remove("leader-edit-panel-dragging");
+}
+
+editDragHandle.addEventListener("pointerup", endEditPanelDrag);
+editDragHandle.addEventListener("pointercancel", endEditPanelDrag);
+
+window.addEventListener("resize", () => {
+  // Only a dragged panel has a set position to keep on screen.
+  if (!leaderEditPanel.hidden && leaderEditPanel.style.left) {
+    placeEditPanel(leaderEditPanel.offsetLeft, leaderEditPanel.offsetTop);
+  }
 });
 
 closeEditPanelButton.addEventListener("click", () => {
