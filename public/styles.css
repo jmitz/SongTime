@@ -51,7 +51,6 @@ body.user-page {
 }
 
 .hero,
-.sidebar,
 .song-stage {
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -74,8 +73,7 @@ body.user-page {
 
 .hero h1,
 .song-header h1,
-.song-header h2,
-.sidebar h1 {
+.song-header h2 {
   margin: 0;
   line-height: 1.05;
 }
@@ -163,27 +161,15 @@ body.user-page {
   padding: 20px;
 }
 
-.leader-shell {
+.leader-shell,
+.editor-shell {
   width: 100%;
+  grid-template-columns: 1fr;
 }
 
 .user-shell {
   width: 100%;
   grid-template-columns: 1fr;
-}
-
-.sidebar {
-  display: grid;
-  align-content: start;
-  gap: 24px;
-  padding: 24px;
-}
-
-.leader-sidebar-header {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 16px;
 }
 
 .field {
@@ -230,32 +216,9 @@ textarea {
   background: rgba(255, 248, 239, 0.9);
 }
 
-.setlist-panel {
-  position: static;
-  display: grid;
-  gap: 14px;
-  width: 100%;
-  padding: 16px;
-  border-radius: 18px;
-  border: 1px solid rgba(76, 54, 31, 0.12);
-  background: rgba(255, 252, 246, 0.96);
-  box-shadow: 0 18px 42px rgba(69, 45, 17, 0.16);
-  backdrop-filter: blur(12px);
-}
-
-.setlist-panel[hidden] {
-  display: none;
-}
-
-.setlist-panel-header,
 .setlist-controls {
   display: grid;
   gap: 14px;
-}
-
-#setlist-panel .setlist-panel-header {
-  grid-template-columns: 1fr auto;
-  align-items: start;
 }
 
 .setlist-stop-button[hidden] {
@@ -450,26 +413,37 @@ body.user-page .song-stage {
   flex-wrap: wrap;
 }
 
-.user-menu-shell {
-  position: relative;
-}
-
-.user-menu-button {
+/* Shared hamburger menu (app-menu.js): fixed in the upper-left corner, opens a modal. */
+.app-menu-button {
+  position: fixed;
+  top: calc(32px + env(safe-area-inset-top, 0px));
+  left: calc(32px + env(safe-area-inset-left, 0px));
+  z-index: 30;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(255, 252, 246, 0.96);
+  color: var(--text);
+  box-shadow: 0 8px 20px rgba(69, 45, 17, 0.12);
+  cursor: pointer;
 }
 
-.user-menu-button-lines {
+.app-menu-button:hover,
+.app-menu-button[aria-expanded="true"] {
+  border-color: rgba(179, 87, 47, 0.35);
+}
+
+.app-menu-button-lines {
   display: grid;
   gap: 5px;
 }
 
-.user-menu-button-lines span {
+.app-menu-button-lines span {
   display: block;
   width: 20px;
   height: 2px;
@@ -477,50 +451,212 @@ body.user-page .song-stage {
   background: currentColor;
 }
 
-.user-menu-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 15;
-  display: grid;
-  gap: 14px;
-  min-width: 220px;
-  padding: 16px;
-  border-radius: 18px;
-  border: 1px solid rgba(76, 54, 31, 0.12);
-  background: rgba(255, 252, 246, 0.97);
-  box-shadow: 0 18px 42px rgba(69, 45, 17, 0.16);
-  backdrop-filter: blur(12px);
+/* Room beside the fixed button for the first heading on each page. (No
+   min-height: in the editor's overflowing sidebar grid it would cap the row.) */
+.app-menu-clearance {
+  padding-left: 60px;
 }
 
-.user-menu-panel[hidden] {
+/* The menu is a full-height modal drawer on the left side of the screen. */
+.app-menu {
+  inset: 0 auto 0 0;
+  margin: 0;
+  padding: 0;
+  width: min(420px, calc(100vw - 24px));
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-right: 1px solid var(--panel-border);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: #fffcf6;
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.app-menu[open] {
+  animation: app-menu-slide-in 180ms ease-out;
+}
+
+@keyframes app-menu-slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-menu[open] {
+    animation: none;
+  }
+}
+
+.app-menu::backdrop {
+  background: rgba(42, 33, 24, 0.38);
+  backdrop-filter: blur(2px);
+}
+
+.app-menu-body {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px))
+    calc(20px + env(safe-area-inset-left, 0px));
+}
+
+/* Collapsible drawer sections (<details data-section>). */
+.drawer-section {
+  border-top: 1px solid var(--panel-border);
+  padding-top: 14px;
+}
+
+.drawer-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+}
+
+.drawer-section > summary::-webkit-details-marker {
   display: none;
 }
 
-.user-menu-panel .toggle {
-  justify-content: space-between;
+.drawer-section > summary::after {
+  content: "";
+  width: 0.5em;
+  height: 0.5em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
 }
 
-.leader-panel-menu-shell {
-  display: flex;
-  justify-content: flex-end;
+.drawer-section[open] > summary::after {
+  transform: rotate(45deg);
 }
 
-.leader-panel-menu-panel {
-  width: min(220px, calc(100vw - 40px));
+.drawer-section-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
 }
 
-.leader-panel-menu-item {
+/* Lists scroll with the drawer instead of inside their own boxes. */
+.app-menu .user-pick-list,
+.app-menu .song-list {
+  overflow: visible;
+  max-height: none;
+}
+
+.setlist-stop-button {
   width: 100%;
+}
+
+.next-song-label {
+  margin: 8px 0 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* The scroll pill and, while performing, the next song share the header's
+   right side, leaving the title its own column. */
+.song-header-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  max-width: 60%;
+  text-align: right;
+}
+
+.song-header-side .next-song-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.app-menu-title {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.app-menu-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: rgba(255, 248, 239, 0.92);
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-menu-close:hover {
+  color: var(--text);
+}
+
+.app-menu-section {
+  display: grid;
+  gap: 8px;
+}
+
+.app-menu-section .eyebrow {
+  margin: 0 0 2px;
+}
+
+.app-menu-item {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
   background: rgba(255, 248, 239, 0.92);
   color: var(--text);
-  border: 1px solid rgba(76, 54, 31, 0.12);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.leader-panel-menu-item-active {
+.app-menu-item:hover,
+.app-menu-item:focus-visible {
+  border-color: rgba(179, 87, 47, 0.35);
+}
+
+.app-menu-item[aria-current="page"] {
   background: rgba(255, 244, 232, 0.92);
-  color: var(--text);
-  border-color: rgba(179, 87, 47, 0.28);
+  border-color: rgba(179, 87, 47, 0.35);
+  color: var(--accent);
+}
+
+.app-menu-toggle {
+  padding: 12px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  white-space: nowrap;
 }
 
 .section-label {
@@ -607,7 +743,7 @@ body.user-page .song-stage {
 
 .leader-edit-panel {
   position: fixed;
-  left: 20px;
+  right: 20px;
   bottom: 20px;
   z-index: 20;
   display: grid;
@@ -625,9 +761,25 @@ body.user-page .song-stage {
 
 .leader-edit-panel-header {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 12px;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.leader-edit-panel-dragging .leader-edit-panel-header {
+  cursor: grabbing;
+}
+
+/* Six dots: the handle for dragging the chord toolbar. */
+.leader-edit-grip {
+  width: 10px;
+  height: 16px;
+  background-image: radial-gradient(circle, var(--muted) 1.5px, transparent 1.7px);
+  background-size: 5px 5.33px;
+  opacity: 0.7;
 }
 
 .leader-edit-close {
@@ -876,40 +1028,6 @@ body.user-page .user-content {
   font-size: clamp(1.05rem, 1.9vw, 1.4rem);
 }
 
-.user-pick-panel {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  z-index: 20;
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-  gap: 16px;
-  width: min(360px, calc(100vw - 40px));
-  max-height: calc(100vh - 40px);
-  overflow: hidden;
-  padding: 18px;
-  border-radius: 20px;
-  border: 1px solid rgba(76, 54, 31, 0.12);
-  background: rgba(255, 252, 246, 0.96);
-  box-shadow: 0 18px 42px rgba(69, 45, 17, 0.16);
-  backdrop-filter: blur(12px);
-}
-
-.user-pick-panel[hidden] {
-  display: none;
-}
-
-.user-pick-panel-header {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 14px;
-}
-
-.user-pick-panel-header h2 {
-  margin: 0;
-}
-
 .user-pick-list {
   display: grid;
   gap: 12px;
@@ -970,15 +1088,6 @@ body.user-page .user-content {
   white-space: pre;
 }
 
-.editor-shell {
-  grid-template-columns: minmax(280px, 340px) 1fr;
-}
-
-.editor-sidebar {
-  max-height: calc(100vh - 40px);
-  overflow: auto;
-}
-
 .editor-stage {
   display: grid;
   align-content: start;
@@ -990,27 +1099,6 @@ body.user-page .user-content {
 
 .editor-header {
   margin-bottom: 0;
-}
-
-.editor-control-panel {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  z-index: 20;
-  display: grid;
-  gap: 18px;
-  width: min(200px, calc(100vw - 40px));
-  padding: 18px;
-  border-radius: 20px;
-  border: 1px solid rgba(76, 54, 31, 0.12);
-  background: rgba(255, 252, 246, 0.96);
-  box-shadow: 0 18px 42px rgba(69, 45, 17, 0.16);
-  backdrop-filter: blur(12px);
-}
-
-.editor-control-actions {
-  display: grid;
-  gap: 12px;
 }
 
 .leader-edit-actions {
@@ -1036,6 +1124,15 @@ body.user-page .user-content {
 
 .editor-sections h3 {
   margin: 0 0 8px;
+}
+
+/* Add section, Save and Delete sit in one row under the last section,
+   spread across the page. */
+.editor-bottom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .song-list {
@@ -1125,54 +1222,214 @@ body.user-page .user-content {
     min-height: 0;
   }
 
-  .leader-edit-panel {
-    position: static;
-    width: 100%;
-    max-height: none;
-    margin: 0 0 20px;
-  }
-
-  .setlist-panel {
-    position: static;
-    right: auto;
-    bottom: auto;
-    width: 100%;
-    max-height: none;
-    margin: 0 0 20px;
-  }
-
-  .editor-control-panel {
-    position: static;
-    width: 100%;
-  }
-
-  .user-pick-panel {
-    position: static;
-    width: 100%;
-    max-height: none;
-    margin: 0 0 20px;
-  }
-
-  .user-menu-panel {
-    right: 0;
-    min-width: min(220px, calc(100vw - 40px));
-  }
-
-  .editor-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .editor-sidebar {
-    max-height: none;
-  }
-
   .editor-sections-header,
   .section-card-header,
   .song-header {
     flex-direction: column;
   }
 
+  /* The leader's header keeps the next song on the right at every width. */
+  .leader-shell .song-header {
+    flex-direction: row;
+  }
+
   .setlist-actions {
     grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+}
+
+/* Phones and other small screens, portrait (narrow) or landscape (short):
+   the panel goes edge to edge and the header collapses to one compact row so
+   the song or form gets as much of the screen as possible. */
+@media (max-width: 700px), (max-height: 500px) {
+  .app-shell {
+    padding: 0;
+    gap: 0;
+  }
+
+  .song-stage,
+  body.user-page .song-stage {
+    height: 100vh;
+    height: 100dvh;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px))
+      calc(8px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .app-menu-button {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .app-menu-clearance {
+    padding-left: 50px;
+  }
+
+  .song-header,
+  .editor-sections-header {
+    flex-direction: row;
+  }
+
+  .song-header {
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .song-header > .app-menu-clearance {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+  }
+
+  .song-header-side {
+    align-items: flex-end;
+    max-width: 45%;
+    text-align: right;
+  }
+
+  .song-header .eyebrow {
+    display: none;
+  }
+
+  .song-header h1,
+  .song-header h2 {
+    font-size: 1.15rem;
+    line-height: 1.2;
+  }
+
+  .song-meta {
+    margin-top: 2px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .section-label,
+  .next-song-label {
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+
+  .song-header .pill,
+  .user-toolbar .pill {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .user-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  /* The arrow-key hint is for keyboards. */
+  .scroll-speed-hint {
+    display: none;
+  }
+
+  .song-content {
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .leader-content,
+  .user-content {
+    gap: 8px;
+  }
+
+  /* Smaller monospace text keeps chord lines from scrolling sideways. */
+  .leader-content {
+    font-size: clamp(0.75rem, 3.3vw, 1.05rem);
+  }
+
+  .leader-live-section,
+  .leader-section-card,
+  .user-section-card {
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+
+  .leader-live-section-name {
+    font-size: 0.95rem;
+  }
+
+  .user-section-heading {
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+  }
+
+  .leader-edit-panel {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+    width: min(320px, calc(100vw - 20px));
+    max-height: calc(100dvh - 20px);
+    padding: 12px;
+  }
+
+  .editor-bottom-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .editor-bottom-actions .button {
+    padding: 10px 6px;
+    font-size: 0.9rem;
+  }
+
+  .editor-stage {
+    gap: 12px;
+  }
+
+  .editor-form {
+    gap: 12px;
+  }
+
+  .landing-page {
+    padding: 0;
+  }
+
+  .hero {
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 16px 24px;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+}
+
+/* Landscape phones: very little height, so drop the author line. */
+@media (max-height: 500px) {
+  .song-meta {
+    display: none;
+  }
+
+  .song-header {
+    margin-bottom: 6px;
+  }
+}
+
+/* Opened from an iPad home screen, the audience page runs under the status bar. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .user-page .app-shell {
+    padding-top: max(20px, env(safe-area-inset-top, 0px));
   }
 }

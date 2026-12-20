@@ -7,137 +7,126 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="app-shell leader-shell">
-      <aside class="sidebar">
-        <div class="leader-sidebar-header">
-          <div>
-            <p class="eyebrow">Leader</p>
-            <h1>Song control</h1>
-          </div>
-          <div class="user-menu-shell leader-panel-menu-shell">
-            <button
-              id="leader-panel-menu-button"
-              class="button button-secondary user-menu-button"
-              type="button"
-              aria-expanded="false"
-              aria-controls="leader-panel-menu"
-              aria-label="Open leader panel menu"
-            >
-              <span class="user-menu-button-lines" aria-hidden="true">
-                <span></span>
-                <span></span>
-                <span></span>
-              </span>
-            </button>
-            <div id="leader-panel-menu" class="user-menu-panel leader-panel-menu-panel" hidden>
-              <button id="show-selection-panel-button" class="pill pill-button leader-panel-menu-item" type="button">
-                Selection/Edit
-              </button>
-              <button id="show-setlist-panel-button" class="pill pill-button leader-panel-menu-item" type="button">
-                Set List
-              </button>
-              <button id="show-info-panel-button" class="pill pill-button leader-panel-menu-item" type="button">
-                Info
-              </button>
-              <button id="show-ccli-log-panel-button" class="pill pill-button leader-panel-menu-item" type="button">
-                CCLI Log
-              </button>
-            </div>
-          </div>
+    <button
+      id="app-menu-button"
+      class="app-menu-button"
+      type="button"
+      aria-haspopup="dialog"
+      aria-controls="app-menu"
+      aria-expanded="false"
+      aria-label="Open menu"
+    >
+      <span class="app-menu-button-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <dialog id="app-menu" class="app-menu" aria-labelledby="app-menu-title">
+      <div class="app-menu-body">
+        <div class="app-menu-header">
+          <h2 id="app-menu-title" class="app-menu-title">Leader</h2>
+          <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
         </div>
-        <aside id="leader-selection-panel" class="setlist-panel leader-selection-panel" hidden>
-          <div class="setlist-panel-header">
-            <div>
-              <p class="eyebrow">Selection/Edit</p>
-            </div>
-          </div>
-          <label class="field">
-            <span>Song</span>
-            <select id="song-select"></select>
-          </label>
-          <label class="toggle">
-            <input id="song-locked-toggle" type="checkbox" />
-            <span>Song Locked</span>
-          </label>
-          <button id="add-current-song-button" class="button button-secondary" type="button">
-            Add current song to set list
-          </button>
-          <button id="edit-mode-button" class="button button-secondary" type="button" aria-pressed="false">
-            Edit chords
-          </button>
-        </aside>
-        <aside id="leader-info-panel" class="setlist-panel leader-info-panel" hidden>
-          <div class="setlist-panel-header">
-            <div>
-              <p class="eyebrow">Info</p>
-            </div>
-          </div>
-          <div class="status-panel">
-            <div><span>Leaders</span><strong id="leader-count">0</strong></div>
-            <div><span>Users</span><strong id="user-count">0</strong></div>
-          </div>
-          <div class="system-info-card system-info-card-compact">
-            <span class="system-info-label">System IP</span>
-            <strong data-system-ip>Loading...</strong>
-          </div>
-        </aside>
-        <aside id="setlist-panel" class="setlist-panel">
-          <div class="setlist-panel-header">
-            <div>
-              <p class="eyebrow">Set List</p>
-            </div>
+
+        <details class="drawer-section" data-section="setlist" open>
+          <summary>Set List</summary>
+          <div class="drawer-section-body">
             <button
               id="setlist-stop-performing-button"
-              class="leader-edit-close setlist-stop-button"
+              class="button setlist-stop-button"
               type="button"
-              aria-label="Stop performing"
-              title="Stop performing"
               hidden
             >
-              x
+              Stop performing
+            </button>
+            <div id="setlist-controls" class="setlist-controls">
+              <label class="toggle">
+                <input id="setlist-performing-toggle" type="checkbox" />
+                <span>Performing</span>
+              </label>
+              <div class="setlist-actions">
+                <button id="setlist-generate-button" class="button button-secondary" type="button">Generate</button>
+                <button id="setlist-clear-button" class="button button-ghost" type="button">Clear</button>
+              </div>
+              <div id="setlist-status" class="pill">Loading set list...</div>
+            </div>
+            <div id="setlist-list" class="setlist-list" aria-live="polite"></div>
+          </div>
+        </details>
+
+        <details class="drawer-section" data-section="song" open>
+          <summary>Song</summary>
+          <div class="drawer-section-body">
+            <label class="field">
+              <span>Live song</span>
+              <select id="song-select"></select>
+            </label>
+            <label class="toggle">
+              <input id="song-locked-toggle" type="checkbox" />
+              <span>Song locked</span>
+            </label>
+            <button id="add-current-song-button" class="button button-secondary" type="button">
+              Add current song to set list
+            </button>
+            <button id="edit-mode-button" class="button button-secondary" type="button" aria-pressed="false">
+              Edit chords
             </button>
           </div>
-          <div id="setlist-controls" class="setlist-controls">
-            <label class="toggle">
-              <input id="setlist-performing-toggle" type="checkbox" />
-              <span>Performing</span>
-            </label>
-            <div class="setlist-actions">
-              <button id="setlist-generate-button" class="button button-secondary" type="button">Generate</button>
-              <button id="setlist-clear-button" class="button button-ghost" type="button">Clear</button>
+        </details>
+
+        <details class="drawer-section ccli-log-panel" data-section="ccli">
+          <summary>CCLI Log</summary>
+          <div class="drawer-section-body">
+            <div class="setlist-controls ccli-log-controls">
+              <div id="ccli-log-status" class="pill">No event recorded yet</div>
+              <div class="setlist-actions">
+                <button id="copy-ccli-log-button" class="button button-secondary" type="button">Copy log</button>
+                <button id="clear-ccli-log-button" class="button button-ghost" type="button">Clear log</button>
+              </div>
             </div>
-            <div id="setlist-status" class="pill">Loading set list...</div>
+            <div id="ccli-log-list" class="setlist-list" aria-live="polite"></div>
           </div>
-          <div id="setlist-list" class="setlist-list" aria-live="polite"></div>
-        </aside>
-        <aside id="ccli-log-panel" class="setlist-panel ccli-log-panel">
-          <div class="setlist-panel-header">
-            <div>
-              <p class="eyebrow">CCLI Log</p>
+        </details>
+
+        <details class="drawer-section" data-section="info">
+          <summary>Info</summary>
+          <div class="drawer-section-body">
+            <div class="status-panel">
+              <div><span>Leaders</span><strong id="leader-count">0</strong></div>
+              <div><span>Users</span><strong id="user-count">0</strong></div>
+            </div>
+            <div class="system-info-card system-info-card-compact">
+              <span class="system-info-label">System IP</span>
+              <strong data-system-ip>Loading...</strong>
             </div>
           </div>
-          <div class="setlist-controls ccli-log-controls">
-            <div id="ccli-log-status" class="pill">No event recorded yet</div>
-            <div class="setlist-actions">
-              <button id="copy-ccli-log-button" class="button button-secondary" type="button">Copy log</button>
-              <button id="clear-ccli-log-button" class="button button-ghost" type="button">Clear log</button>
-            </div>
-          </div>
-          <div id="ccli-log-list" class="setlist-list" aria-live="polite"></div>
-        </aside>
-      </aside>
+        </details>
+
+        <details class="drawer-section" data-section="pages">
+          <summary>Pages</summary>
+          <nav class="drawer-section-body app-menu-section" aria-label="Pages">
+            <a class="app-menu-item" href="/">Home</a>
+            <a class="app-menu-item" href="/leader.html">Leader</a>
+            <a class="app-menu-item" href="/editor.html">Song editor</a>
+            <a class="app-menu-item" href="/user.html">Audience view</a>
+          </nav>
+        </details>
+      </div>
+    </dialog>
+
+    <div class="app-shell leader-shell">
       <main class="song-stage">
         <header class="song-header">
-          <div>
+          <div class="app-menu-clearance">
             <p class="eyebrow">Now Showing</p>
-            <h2 id="song-title">Loading...</h2>
+            <h1 id="song-title" class="song-title">Loading...</h1>
             <p id="song-meta" class="song-meta"></p>
-            <p id="section-label" class="section-label">Section</p>
           </div>
-          <div id="scroll-speed-display" class="pill">Scroll: loading...</div>
+          <div class="song-header-side">
+            <div id="scroll-speed-display" class="pill scroll-speed-pill"><span id="scroll-speed-value">Scroll: loading...</span><span class="scroll-speed-hint"> · Up/Down: slower/faster</span></div>
+            <p id="next-song-label" class="next-song-label" hidden></p>
+          </div>
         </header>
         <aside id="leader-edit-panel" class="leader-edit-panel" hidden>
-          <div class="leader-edit-panel-header">
+          <div id="leader-edit-drag-handle" class="leader-edit-panel-header" title="Drag to move">
+            <span class="leader-edit-grip" aria-hidden="true"></span>
             <div id="edit-status" class="pill">Edit mode off</div>
             <button
               id="close-edit-panel-button"
@@ -161,11 +150,11 @@
               <button id="reset-chords-button" class="button button-secondary" type="button">Reset draft</button>
             </div>
           </div>
-          <a class="text-link" href="/editor.html">Open the song editor</a>
         </aside>
         <section id="song-content" class="song-content leader-content"></section>
       </main>
     </div>
+    <script src="/app-menu.js" defer></script>
     <script src="/system-info.js" defer></script>
     <script src="/song-render.js" defer></script>
     <script src="/leader.js" defer></script>

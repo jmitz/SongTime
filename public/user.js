@@ -3,12 +3,7 @@ const songMeta = document.getElementById("song-meta");
 const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
 const connectionStatus = document.getElementById("connection-status");
-const openUserMenuButton = document.getElementById("open-user-menu-button");
-const userMenuPanel = document.getElementById("user-menu-panel");
 const showChordsToggle = document.getElementById("show-chords");
-const openPickPanelButton = document.getElementById("open-pick-panel-button");
-const userPickPanel = document.getElementById("user-pick-panel");
-const closePickPanelButton = document.getElementById("close-pick-panel-button");
 const pickSongSearch = document.getElementById("pick-song-search");
 const pickPanelStatus = document.getElementById("pick-panel-status");
 const pickSongList = document.getElementById("pick-song-list");
@@ -22,12 +17,9 @@ let lastScrollTimestamp = null;
 let scrollPosition = 0;
 let setList = [];
 let eligiblePickSongs = [];
-let isUserMenuOpen = false;
-let isPickPanelOpen = false;
 let isSubmittingPick = false;
 
 const STORAGE_KEY = "songlist-show-chords";
-const PICK_PANEL_STORAGE_KEY = "songlist-user-pick-panel-open";
 const MAX_SCROLL_SPEED = 60;
 function getShowChords() {
   return showChordsToggle.checked;
@@ -339,40 +331,8 @@ function setPickStatus(text, isError = false) {
   pickPanelStatus.classList.toggle("pill-error", isError);
 }
 
-function applyUserMenuVisibility() {
-  userMenuPanel.hidden = !isUserMenuOpen;
-  openUserMenuButton.setAttribute("aria-expanded", String(isUserMenuOpen));
-}
-
-function openUserMenu() {
-  isUserMenuOpen = true;
-  applyUserMenuVisibility();
-}
-
-function closeUserMenu() {
-  isUserMenuOpen = false;
-  applyUserMenuVisibility();
-}
-
 function isSongAlreadyPicked(songId) {
   return setList.some((entry) => entry.songId === songId);
-}
-
-function applyPickPanelVisibility() {
-  userPickPanel.hidden = !isPickPanelOpen;
-  openPickPanelButton.setAttribute("aria-expanded", String(isPickPanelOpen));
-}
-
-function openPickPanel() {
-  isPickPanelOpen = true;
-  window.localStorage.setItem(PICK_PANEL_STORAGE_KEY, "true");
-  applyPickPanelVisibility();
-}
-
-function closePickPanel() {
-  isPickPanelOpen = false;
-  window.localStorage.setItem(PICK_PANEL_STORAGE_KEY, "false");
-  applyPickPanelVisibility();
 }
 
 function getFilteredPickSongs() {
@@ -492,8 +452,6 @@ async function suggestSong(songId) {
 }
 
 showChordsToggle.checked = window.localStorage.getItem(STORAGE_KEY) === "true";
-isPickPanelOpen = window.localStorage.getItem(PICK_PANEL_STORAGE_KEY) === "true";
-applyPickPanelVisibility();
 
 showChordsToggle.addEventListener("change", () => {
   window.localStorage.setItem(STORAGE_KEY, String(showChordsToggle.checked));
@@ -502,54 +460,48 @@ showChordsToggle.addEventListener("change", () => {
   }
 });
 
+// Full screen hides the browser's bars. Browsers only allow it from a tap,
+// and iPhone Safari does not allow it for pages at all, so the option is
+// hidden there (Add to Home Screen gives the same result on iPhone).
+const fullscreenOption = document.getElementById("fullscreen-option");
+const fullscreenToggle = document.getElementById("fullscreen-toggle");
+const root = document.documentElement;
+
+function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function syncFullscreenToggle() {
+  fullscreenToggle.checked = Boolean(getFullscreenElement());
+}
+
+if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+  fullscreenOption.hidden = false;
+  fullscreenToggle.addEventListener("change", async () => {
+    try {
+      if (fullscreenToggle.checked) {
+        await (root.requestFullscreen ? root.requestFullscreen() : root.webkitRequestFullscreen());
+        window.appMenu?.close();
+      } else if (getFullscreenElement()) {
+        await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+      }
+    } catch {
+      // The browser refused; show the real state.
+    }
+    syncFullscreenToggle();
+  });
+  document.addEventListener("fullscreenchange", syncFullscreenToggle);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenToggle);
+}
+
 window.addEventListener("resize", () => {
   if (currentSong && currentSection && !getShowChords()) {
     updateChordlessLayout();
   }
 });
 
-openUserMenuButton.addEventListener("click", () => {
-  if (isUserMenuOpen) {
-    closeUserMenu();
-    return;
-  }
-
-  openUserMenu();
-});
-
-openPickPanelButton.addEventListener("click", () => {
-  closeUserMenu();
-
-  if (isPickPanelOpen) {
-    closePickPanel();
-    return;
-  }
-
-  openPickPanel();
-});
-
-closePickPanelButton.addEventListener("click", () => {
-  closePickPanel();
-});
-
 pickSongSearch.addEventListener("input", () => {
   renderPickSongList();
-});
-
-document.addEventListener("click", (event) => {
-  if (
-    isUserMenuOpen &&
-    !userMenuPanel.contains(event.target) &&
-    !openUserMenuButton.contains(event.target)
-  ) {
-    closeUserMenu();
-  }
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    closeUserMenu();
-  }
 });
 
 function connect() {

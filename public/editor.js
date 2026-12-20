@@ -486,6 +486,7 @@ function renderSongList() {
     button.classList.add(getSongStatusTone(song));
     button.classList.toggle("active", song.id === activeSongId);
     button.addEventListener("click", () => {
+      window.appMenu?.close();
       loadSong(song.id).catch((error) => {
         setStatus(error.message, true);
       });
@@ -549,8 +550,13 @@ newSongButton.addEventListener("click", () => {
 });
 
 addSectionButton.addEventListener("click", () => {
-  sectionsContainer.append(createSectionRow("", ""));
+  const row = createSectionRow("", "");
+  sectionsContainer.append(row);
   markPendingEdits();
+  // Focus the new section's ID, and keep the button (now under the new
+  // section) in view.
+  row.querySelector("input")?.focus({ preventScroll: true });
+  addSectionButton.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
 shutdownSystemButton.addEventListener("click", async () => {
