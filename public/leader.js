@@ -3,7 +3,7 @@ const songTitle = document.getElementById("song-title");
 const songMeta = document.getElementById("song-meta");
 const sectionLabel = document.getElementById("section-label");
 const songContent = document.getElementById("song-content");
-const scrollSpeedDisplay = document.getElementById("scroll-speed-display");
+const scrollSpeedValue = document.getElementById("scroll-speed-value");
 const nextSongLabel = document.getElementById("next-song-label");
 const addCurrentSongButton = document.getElementById("add-current-song-button");
 const setlistGenerateButton = document.getElementById("setlist-generate-button");
@@ -1341,7 +1341,7 @@ function setScrollSpeed(nextSpeed) {
 
   scrollSpeed = Math.round(Math.max(0, Math.min(MAX_SCROLL_SPEED, nextSpeed)) * 10) / 10;
   const unit = scrollSpeed === 1 ? "line" : "lines";
-  scrollSpeedDisplay.textContent = `Scroll: ${scrollSpeed.toFixed(1)} ${unit}/min · Up/Down: slower/faster`;
+  scrollSpeedValue.textContent = `Scroll: ${scrollSpeed.toFixed(1)} ${unit}/min`;
 }
 
 function applyScroll(scrollRatio) {

@@ -1201,3 +1201,178 @@ body.user-page .user-content {
     grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   }
 }
+
+/* Phones and other small screens, portrait (narrow) or landscape (short):
+   the panel goes edge to edge and the header collapses to one compact row so
+   the song or form gets as much of the screen as possible. */
+@media (max-width: 700px), (max-height: 500px) {
+  .app-shell {
+    padding: 0;
+    gap: 0;
+  }
+
+  .song-stage,
+  body.user-page .song-stage {
+    height: 100vh;
+    height: 100dvh;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px))
+      calc(8px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .app-menu-button {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .app-menu-clearance {
+    padding-left: 50px;
+  }
+
+  .song-header,
+  .editor-sections-header {
+    flex-direction: row;
+  }
+
+  .song-header {
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .song-header > .app-menu-clearance {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+  }
+
+  .song-header .eyebrow {
+    display: none;
+  }
+
+  .song-header h1,
+  .song-header h2 {
+    font-size: 1.15rem;
+    line-height: 1.2;
+  }
+
+  .song-meta {
+    margin-top: 2px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .section-label,
+  .next-song-label {
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+
+  .song-header .pill,
+  .user-toolbar .pill {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .user-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  /* The arrow-key hint is for keyboards. */
+  .scroll-speed-hint {
+    display: none;
+  }
+
+  .song-content {
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .leader-content,
+  .user-content {
+    gap: 8px;
+  }
+
+  /* Smaller monospace text keeps chord lines from scrolling sideways. */
+  .leader-content {
+    font-size: clamp(0.75rem, 3.3vw, 1.05rem);
+  }
+
+  .leader-live-section,
+  .leader-section-card,
+  .user-section-card {
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+
+  .leader-live-section-name {
+    font-size: 0.95rem;
+  }
+
+  .user-section-heading {
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+  }
+
+  .leader-edit-panel {
+    margin-bottom: 8px;
+    padding: 12px;
+  }
+
+  .editor-stage {
+    gap: 12px;
+  }
+
+  .editor-form {
+    gap: 12px;
+  }
+
+  .landing-page {
+    padding: 0;
+  }
+
+  .hero {
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 16px 24px;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+}
+
+/* Landscape phones: very little height, so drop the author line. */
+@media (max-height: 500px) {
+  .song-meta {
+    display: none;
+  }
+
+  .song-header {
+    margin-bottom: 6px;
+  }
+}
+
+/* Opened from an iPad home screen, the audience page runs under the status bar. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .user-page .app-shell {
+    padding-top: max(20px, env(safe-area-inset-top, 0px));
+  }
+}

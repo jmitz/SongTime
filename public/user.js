@@ -460,6 +460,40 @@ showChordsToggle.addEventListener("change", () => {
   }
 });
 
+// Full screen hides the browser's bars. Browsers only allow it from a tap,
+// and iPhone Safari does not allow it for pages at all, so the option is
+// hidden there (Add to Home Screen gives the same result on iPhone).
+const fullscreenOption = document.getElementById("fullscreen-option");
+const fullscreenToggle = document.getElementById("fullscreen-toggle");
+const root = document.documentElement;
+
+function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function syncFullscreenToggle() {
+  fullscreenToggle.checked = Boolean(getFullscreenElement());
+}
+
+if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+  fullscreenOption.hidden = false;
+  fullscreenToggle.addEventListener("change", async () => {
+    try {
+      if (fullscreenToggle.checked) {
+        await (root.requestFullscreen ? root.requestFullscreen() : root.webkitRequestFullscreen());
+        window.appMenu?.close();
+      } else if (getFullscreenElement()) {
+        await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+      }
+    } catch {
+      // The browser refused; show the real state.
+    }
+    syncFullscreenToggle();
+  });
+  document.addEventListener("fullscreenchange", syncFullscreenToggle);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenToggle);
+}
+
 window.addEventListener("resize", () => {
   if (currentSong && currentSection && !getShowChords()) {
     updateChordlessLayout();
