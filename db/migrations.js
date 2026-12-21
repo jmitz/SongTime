@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = 3;
+const VERSION = 4;
 const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 const requiredColumns = {
   songs: ["id", "title", "ccli_num", "lyrics_json", "section_order_json", "created_at", "updated_at"],
@@ -81,6 +81,17 @@ function migrateDatabase(db) {
       db.exec(schema);
       version = 3;
       db.pragma("user_version = 3");
+    }
+
+    if (version === 3) {
+      // Additive: the song's key ("G", "Em"), or NULL when it has not been set
+      // and is detected from the chords instead.
+      const columns = db.prepare("PRAGMA table_info(songs)").all();
+      if (!columns.some((column) => column.name === "song_key")) {
+        db.exec("ALTER TABLE songs ADD COLUMN song_key TEXT");
+      }
+      version = 4;
+      db.pragma("user_version = 4");
     }
 
     for (const [table, names] of Object.entries({

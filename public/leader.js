@@ -28,6 +28,12 @@ const editStatus = document.getElementById("edit-status");
 const closeEditPanelButton = document.getElementById("close-edit-panel-button");
 const leaderEditActions = document.getElementById("leader-edit-actions");
 const newChordInput = document.getElementById("new-chord-input");
+const songKeySelect = document.getElementById("song-key-select");
+const chordRowKey = document.getElementById("chord-row-key");
+const chordRowCommon = document.getElementById("chord-row-common");
+const chordRowChange = document.getElementById("chord-row-change");
+const chordRowBass = document.getElementById("chord-row-bass");
+const chordOther = document.getElementById("chord-other");
 const insertChordButton = document.getElementById("insert-chord-button");
 const deleteChordButton = document.getElementById("delete-chord-button");
 const saveChordsButton = document.getElementById("save-chords-button");
@@ -54,6 +60,10 @@ let dragState = null;
 let measuredCharacterWidth = null;
 let selectedChord = null;
 let insertMode = false;
+// The picker chord waiting to be placed; insertMode is true while one is set.
+let armedChord = null;
+let showBassNotes = false;
+let isSavingKey = false;
 let isUpdatingLock = false;
 let editModeEnabled = false;
 let setList = [];
@@ -243,7 +253,7 @@ function disableEditMode() {
   }
 
   editModeEnabled = false;
-  insertMode = false;
+  disarmChord();
   clearSelectedChord();
   cancelDrag();
 }
@@ -256,7 +266,7 @@ function enableEditMode() {
 
   editModeEnabled = true;
   ensureDraftForCurrentSection();
-  insertMode = false;
+  disarmChord();
   clearSelectedChord();
 }
 
@@ -577,6 +587,21 @@ function setDraftDirty(nextDirty) {
   }
 }
 
+// Sections of the song with unsaved chord changes: [sectionId, lines].
+function getDirtyDrafts(song = currentSong) {
+  if (!song) return [];
+  const dirty = [];
+  for (const [key, draft] of draftSections) {
+    const [songId, ...rest] = key.split(":");
+    if (songId === String(song.id) && draft.dirty) dirty.push([rest.join(":"), draft.lines]);
+  }
+  return dirty;
+}
+
+function hasUnsavedChords(song = currentSong) {
+  return getDirtyDrafts(song).length > 0;
+}
+
 function clearDraftsForSong(songId = currentSong?.id) {
   if (!songId) {
     draftSections.clear();
@@ -600,7 +625,7 @@ function setCurrentSectionById(sectionId) {
   currentSectionIndex = Math.max(0, currentSong.sectionOrder.indexOf(sectionId));
   currentSectionPartIndex = 0;
   ensureDraftForCurrentSection();
-  insertMode = false;
+  // An armed chord stays armed, so the same chord can be placed in the next section.
   clearSelectedChord();
 }
 
@@ -685,10 +710,10 @@ function updateEditControls() {
   newChordInput.disabled = !enabled || isSaving || locked;
   insertChordButton.disabled = !enabled || isSaving || locked;
   deleteChordButton.disabled = !enabled || isSaving || locked || !selectedChord;
-  saveChordsButton.disabled = !enabled || !draftDirty || isSaving || locked;
+  saveChordsButton.disabled = !enabled || !hasUnsavedChords() || isSaving || locked;
   resetChordsButton.disabled = !enabled || isSaving || locked || !draftSectionLines;
-  insertChordButton.classList.toggle("button-danger", insertMode);
-  insertChordButton.classList.toggle("button-secondary", !insertMode);
+  songKeySelect.disabled = !enabled || isSaving || isSavingKey || locked;
+  renderChordPicker();
 }
 
 function syncEditPanel() {
@@ -703,7 +728,7 @@ function syncEditPanel() {
   }
 
   if (!enabled) {
-    insertMode = false;
+    disarmChord();
     clearSelectedChord();
     setEditStatus(locked ? "Song locked" : "Edit mode off");
     updateEditControls();
@@ -721,11 +746,14 @@ function syncEditPanel() {
   if (isSaving) {
     setEditStatus("Saving...");
   } else if (insertMode) {
-    setEditStatus("Click a lyric line to place the new chord");
-  } else if (draftDirty) {
-    setEditStatus("Unsaved chord changes");
+    setEditStatus(`Tap the lyrics to place ${armedChord}`);
+  } else if (selectedChord) {
+    setEditStatus(`${getSelectedChordText() || "Chord"} selected: tap a chord to change it`);
+  } else if (hasUnsavedChords()) {
+    const count = getDirtyDrafts().length;
+    setEditStatus(count > 1 ? `Unsaved changes in ${count} sections` : "Unsaved changes");
   } else {
-    setEditStatus(`Editing ${formatSectionLabel(currentSection)} in the full song view`);
+    setEditStatus(`${formatSectionLabel(currentSection)}: pick a chord, tap the lyrics`);
   }
 
   updateEditControls();
@@ -1682,7 +1710,8 @@ function startDrag(event) {
   }
 
   const marker = event.target.closest(".leader-chord-marker-draggable");
-  if (!marker) {
+  // With a chord armed, a tap on a chord replaces it (see the click handler).
+  if (!marker || insertMode) {
     return;
   }
 
@@ -1699,7 +1728,7 @@ function startDrag(event) {
   }
 
   event.preventDefault();
-  insertMode = false;
+  disarmChord();
   selectedChord = { lineIndex, chordOrder };
   dragState = {
     pointerId: event.pointerId,
@@ -1756,6 +1785,219 @@ function finishDrag(event) {
   }
 }
 
+function disarmChord() {
+  insertMode = false;
+  armedChord = null;
+}
+
+function armChord(text) {
+  armedChord = text;
+  insertMode = true;
+  clearSelectedChord();
+}
+
+function getSelectedChord() {
+  if (!selectedChord || !draftSectionLines) return null;
+  const index = findChordIndex(selectedChord.lineIndex, selectedChord.chordOrder);
+  return index < 0 ? null : draftSectionLines[selectedChord.lineIndex].chords[index];
+}
+
+function getSelectedChordText() {
+  return getSelectedChord()?.text || "";
+}
+
+// A picker chord (or a typed one): with a chord selected in the song it
+// replaces that chord; otherwise it is armed for placing, and tapping the
+// armed chord again puts it down.
+function pickChord(text) {
+  if (!isEditModeEnabled() || isSongLocked() || isSaving) return;
+  const selected = getSelectedChord();
+  if (selected) {
+    const previous = selected.text;
+    if (previous !== text) {
+      selected.text = text;
+      setDraftDirty(true);
+    }
+    renderSong(currentSong, currentSection);
+    setEditStatus(previous === text ? `${text} selected` : `Changed ${previous} to ${text}`);
+    return;
+  }
+  if (armedChord === text) {
+    disarmChord();
+  } else {
+    armChord(text);
+  }
+  renderSong(currentSong, currentSection);
+}
+
+// Change buttons (7, maj7, sus, 2, m) and bass notes act on the selected
+// chord, or on the armed one.
+function applyChordChange(change) {
+  const selected = getSelectedChord();
+  const target = selected?.text || armedChord;
+  if (!target) {
+    setEditStatus("Pick a chord first, then change it", true);
+    return;
+  }
+  const next = window.SongChords.changeChord(target, change);
+  if (selected) {
+    pickChord(next);
+  } else {
+    armChord(next);
+    renderSong(currentSong, currentSection);
+  }
+}
+
+function getSongChordNames(song = currentSong) {
+  if (!song) return [];
+  const names = [];
+  for (const sectionId of song.sectionOrder || []) {
+    const isDraft = sectionId === currentSection?.id && draftSectionLines;
+    if (isDraft) {
+      for (const line of draftSectionLines) for (const chord of line.chords) names.push(chord.text);
+    } else {
+      names.push(...window.SongChords.chordsInContent(song.sections?.[sectionId]?.content));
+    }
+  }
+  return names.filter((name) => window.SongChords.isChord(name));
+}
+
+// The saved key, else the one detected from the chords, else C.
+function getSongKeyInfo(song = currentSong) {
+  const detected = window.SongChords.detectKey(getSongChordNames(song));
+  return {
+    key: song?.key || detected?.key || "C",
+    saved: Boolean(song?.key),
+    detected,
+  };
+}
+
+function makeChordButton(text, dataName, { pressed = false, current = false } = {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chord-button";
+  button.dataset[dataName] = text;
+  button.textContent = text;
+  button.setAttribute("aria-pressed", String(pressed));
+  if (current) button.classList.add("chord-button-current");
+  return button;
+}
+
+let renderedKeyOptionsFor = null;
+
+function renderKeySelect(info) {
+  // "Auto (G)" uses the detected key; "?" marks a close call between two keys.
+  const autoLabel = info.detected ? `Auto (${info.detected.key}${info.detected.close ? "?" : ""})` : "Auto";
+  if (renderedKeyOptionsFor !== autoLabel) {
+    const major = document.createElement("optgroup");
+    major.label = "Major";
+    window.SongChords.MAJOR_KEYS.forEach((key) => major.append(new Option(key, key)));
+    const minor = document.createElement("optgroup");
+    minor.label = "Minor";
+    window.SongChords.MINOR_KEYS.forEach((key) => minor.append(new Option(key, key)));
+    songKeySelect.replaceChildren(new Option(autoLabel, ""), major, minor);
+    renderedKeyOptionsFor = autoLabel;
+  }
+  songKeySelect.value = currentSong?.key || "";
+  songKeySelect.title = info.saved ? "Key saved with the song" : "Key detected from the chords";
+}
+
+function renderChordPicker() {
+  // Not rebuilt mid-drag: updateEditControls runs on every pointer move.
+  if (!isEditModeEnabled() || !currentSong || !window.SongChords || dragState) return;
+  const chords = window.SongChords;
+  const info = getSongKeyInfo();
+  renderKeySelect(info);
+
+  const target = getSelectedChordText() || armedChord;
+  const disabled = isSaving || isSongLocked();
+  const inSong = new Set(getSongChordNames());
+  const button = (text) => {
+    const chordButton = makeChordButton(text, "chord", { pressed: text === armedChord, current: text === target });
+    // A dot marks chords the song already uses.
+    chordButton.classList.toggle("chord-button-in-song", inSong.has(text));
+    return chordButton;
+  };
+
+  const keyChords = chords.keyChords(info.key);
+  // Second row: the song's own chords that are not key chords, then the key's
+  // common extras, to one row's worth.
+  const songOnly = [...inSong].filter((name) => !keyChords.includes(name));
+  const second = [...new Set([...songOnly, ...chords.commonChords(info.key)])].slice(0, Math.max(7, songOnly.length));
+  chordRowKey.replaceChildren(...keyChords.map(button));
+  chordRowCommon.replaceChildren(...second.map(button));
+
+  const parsed = target ? chords.parseChord(target) : null;
+  const active = {
+    7: parsed?.extension === "7",
+    maj7: parsed?.extension === "maj7",
+    sus: parsed?.extension === "sus",
+    2: parsed?.extension === "2",
+    m: Boolean(parsed?.minor),
+  };
+  const small = (label, dataName, pressed, title) => {
+    const smallButton = makeChordButton(label, dataName, { pressed });
+    smallButton.classList.add("chord-button-change");
+    if (title) smallButton.title = title;
+    return smallButton;
+  };
+  chordRowChange.replaceChildren(
+    ...["7", "maj7", "sus", "2", "m"].map((change) => small(change, "change", active[change])),
+    small("/", "bassToggle", showBassNotes || Boolean(parsed?.bassName), "Bass note (slash chord)"),
+    small("…", "otherToggle", !chordOther.hidden, "Type another chord"),
+  );
+  chordRowBass.hidden = !showBassNotes;
+  chordRowBass.replaceChildren(
+    ...chords.scaleNotes(info.key).map((note) =>
+      makeChordButton(`/${note}`, "bass", { pressed: parsed?.bassName === note })),
+  );
+
+  for (const element of leaderEditActions.querySelectorAll(".chord-button")) {
+    element.disabled = disabled;
+  }
+}
+
+async function saveSongKey(key) {
+  if (!currentSong) return;
+  isSavingKey = true;
+  updateEditControls();
+  try {
+    const response = await fetch(`/api/songs/${currentSong.id}/key`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: key || null }),
+    });
+    const data = await readResponse(response);
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to save the key.");
+    }
+    currentSong = { ...currentSong, key: data.song.key };
+    setEditStatus(key ? `Key set to ${key}` : "Key set to automatic");
+  } catch (error) {
+    setEditStatus(error instanceof TypeError ? "SongTime could not be reached; the key was not saved" : error.message, true);
+  } finally {
+    isSavingKey = false;
+    updateEditControls();
+  }
+}
+
+// With a chord armed, tapping a chord in the song turns it into the armed
+// chord; the armed chord stays ready for the next one.
+function replaceChordWithArmed(marker) {
+  const lineIndex = Number(marker.dataset.lineIndex);
+  const chordOrder = Number(marker.dataset.chordOrder);
+  const index = findChordIndex(lineIndex, chordOrder);
+  if (index < 0 || !armedChord) return;
+  const chord = draftSectionLines[lineIndex].chords[index];
+  const previous = chord.text;
+  if (previous !== armedChord) {
+    chord.text = armedChord;
+    setDraftDirty(true);
+  }
+  renderSong(currentSong, currentSection);
+  setEditStatus(`Changed ${previous} to ${armedChord}`);
+}
+
 function selectChord(marker) {
   const lineIndex = Number(marker.dataset.lineIndex);
   const chordOrder = Number(marker.dataset.chordOrder);
@@ -1763,7 +2005,7 @@ function selectChord(marker) {
     return;
   }
 
-  insertMode = false;
+  disarmChord();
   selectedChord = { lineIndex, chordOrder };
   renderSong(currentSong, currentSection);
 }
@@ -1773,10 +2015,9 @@ function insertChordAtTrack(track, clientX) {
     return;
   }
 
-  const chordText = newChordInput.value.trim();
+  const chordText = armedChord;
   if (!chordText) {
-    setEditStatus("Enter a chord to insert", true);
-    newChordInput.focus();
+    setEditStatus("Pick a chord first", true);
     return;
   }
 
@@ -1799,10 +2040,9 @@ function insertChordAtTrack(track, clientX) {
   });
 
   setDraftDirty(true);
-  insertMode = false;
-  selectedChord = { lineIndex, chordOrder };
+  // Stay armed: the same chord often goes in several places.
   renderSong(currentSong, currentSection);
-  setEditStatus("Chord inserted");
+  setEditStatus(`Placed ${chordText}; tap to place another`);
 }
 
 function deleteSelectedChord() {
@@ -1825,8 +2065,9 @@ function deleteSelectedChord() {
 }
 
 async function saveChordChanges() {
-  if (!currentSong || !currentSection || !draftSectionLines) {
-    setEditStatus("No section selected", true);
+  const dirtyDrafts = new Map(getDirtyDrafts());
+  if (!currentSong || dirtyDrafts.size === 0) {
+    setEditStatus("No chord changes to save", true);
     return;
   }
 
@@ -1839,7 +2080,8 @@ async function saveChordChanges() {
         sectionId,
         {
           ...section,
-          content: sectionId === currentSection.id ? serializeChordContent(draftSectionLines) : section.content,
+          // Every section with unsaved changes is saved, not only the current one.
+          content: dirtyDrafts.has(sectionId) ? serializeChordContent(dirtyDrafts.get(sectionId)) : section.content,
         },
       ]),
     );
@@ -1869,10 +2111,10 @@ async function saveChordChanges() {
     clearDraftsForSong(data.song.id);
     currentSection = getSectionById(data.song, currentSection?.id) || resolveSection(data.song, null, currentSectionIndex);
     resetDraft(currentSection?.content || "");
-    insertMode = false;
+    disarmChord();
     clearSelectedChord();
     renderSong(data.song, currentSection);
-    setEditStatus("Chord changes saved");
+    setEditStatus(dirtyDrafts.size > 1 ? `Saved ${dirtyDrafts.size} sections` : "Saved");
   } catch (error) {
     setEditStatus(error.message, true);
   } finally {
@@ -2070,12 +2312,64 @@ saveChordsButton.addEventListener("click", () => {
   saveChordChanges();
 });
 
-insertChordButton.addEventListener("click", () => {
-  insertMode = !insertMode;
-  if (insertMode) {
-    clearSelectedChord();
+// "Other chord" box: a typed chord is used like a picker button.
+function useTypedChord() {
+  const text = newChordInput.value.trim();
+  if (!text) {
+    setEditStatus("Type a chord first", true);
+    newChordInput.focus();
+    return;
   }
-  renderSong(currentSong, currentSection);
+  if (!window.SongChords.isChord(text)) {
+    setEditStatus(`"${text}" is not a chord SongTime can read`, true);
+    newChordInput.focus();
+    return;
+  }
+  newChordInput.value = "";
+  newChordInput.blur();
+  chordOther.hidden = true;
+  pickChord(text);
+}
+
+insertChordButton.addEventListener("click", useTypedChord);
+newChordInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    useTypedChord();
+  }
+});
+
+leaderEditActions.addEventListener("click", (event) => {
+  const button = event.target.closest(".chord-button");
+  if (!button || button.disabled) return;
+  if (button.dataset.chord) {
+    pickChord(button.dataset.chord);
+  } else if (button.dataset.change) {
+    applyChordChange(button.dataset.change);
+  } else if (button.dataset.bassToggle) {
+    const target = getSelectedChordText() || armedChord;
+    const bass = target && window.SongChords.parseChord(target)?.bassName;
+    if (bass) {
+      // A slash chord: the button removes its bass note.
+      applyChordChange(`/${bass}`);
+      showBassNotes = false;
+    } else {
+      showBassNotes = !showBassNotes;
+    }
+    updateEditControls();
+  } else if (button.dataset.otherToggle) {
+    chordOther.hidden = !chordOther.hidden;
+    updateEditControls();
+    if (!chordOther.hidden) newChordInput.focus();
+  } else if (button.dataset.bass) {
+    applyChordChange(button.dataset.bass);
+    showBassNotes = false;
+    updateEditControls();
+  }
+});
+
+songKeySelect.addEventListener("change", () => {
+  saveSongKey(songKeySelect.value);
 });
 
 deleteChordButton.addEventListener("click", () => {
@@ -2088,7 +2382,7 @@ resetChordsButton.addEventListener("click", () => {
   }
 
   resetDraft(currentSection.content || "");
-  insertMode = false;
+  disarmChord();
   clearSelectedChord();
   renderSong(currentSong, currentSection);
   setEditStatus("Draft reset");
@@ -2102,13 +2396,24 @@ songContent.addEventListener("click", (event) => {
 
   const marker = event.target.closest(".leader-chord-marker-draggable");
   if (marker) {
-    selectChord(marker);
+    if (insertMode) {
+      replaceChordWithArmed(marker);
+    } else {
+      selectChord(marker);
+    }
     return;
   }
 
   const track = event.target.closest(".leader-chord-track");
-  if (track && insertMode) {
+  // Tracks of other sections switch sections (handled below), never insert.
+  if (!track || track.dataset.sectionId !== currentSection?.id) {
+    return;
+  }
+  if (insertMode) {
     insertChordAtTrack(track, event.clientX);
+  } else if (selectedChord) {
+    clearSelectedChord();
+    renderSong(currentSong, currentSection);
   }
 });
 

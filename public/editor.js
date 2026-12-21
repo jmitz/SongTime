@@ -9,6 +9,7 @@ const initialFilterInput = document.getElementById("initial-filter-input");
 const songTitleInput = document.getElementById("song-title-input");
 const songAuthorsInput = document.getElementById("song-authors-input");
 const songCcliInput = document.getElementById("song-ccli-input");
+const songKeyInput = document.getElementById("song-key-input");
 const songInitialInput = document.getElementById("song-initial-input");
 const sectionOrderInput = document.getElementById("section-order-input");
 const importPanel = document.getElementById("import-panel");
@@ -425,10 +426,30 @@ function setFormSong(song) {
   songInitialInput.checked = Boolean(song?.audit?.initial);
   sectionOrderInput.value = song?.sectionOrder?.join(", ") || "1";
   populateSections(song?.sections || { 1: { content: "" } });
+  renderKeyOptions(song?.key || ""); // after the sections: "Auto" is detected from them
   deleteSongButton.disabled = activeSongId == null;
   renderSongList();
   dirtyTrackingSuspended = false;
   resetDirtyState("Ready");
+}
+
+// Key menu: "Auto" (detected from the chords) or a key saved with the song.
+function detectFormKey() {
+  const chords = getSectionRows().flatMap((row) =>
+    window.SongChords.chordsInContent(row.querySelector('[data-field="section-content"]').value));
+  return window.SongChords.detectKey(chords)?.key || null;
+}
+
+function renderKeyOptions(selectedKey = songKeyInput.value) {
+  const detected = detectFormKey();
+  const major = document.createElement("optgroup");
+  major.label = "Major";
+  window.SongChords.MAJOR_KEYS.forEach((key) => major.append(new Option(key, key)));
+  const minor = document.createElement("optgroup");
+  minor.label = "Minor";
+  window.SongChords.MINOR_KEYS.forEach((key) => minor.append(new Option(key, key)));
+  songKeyInput.replaceChildren(new Option(detected ? `Auto (detected: ${detected})` : "Auto (no chords yet)", ""), major, minor);
+  songKeyInput.value = selectedKey || "";
 }
 
 function getFormPayload() {
@@ -457,6 +478,7 @@ function getFormPayload() {
     title: songTitleInput.value.trim(),
     authors: songAuthorsInput.value.trim(),
     ccliNum: songCcliInput.value.trim(),
+    key: songKeyInput.value || null,
     sectionOrder: sectionOrderInput.value
       .split(",")
       .map((value) => value.trim())
@@ -689,7 +711,11 @@ songForm.addEventListener("submit", async (event) => {
   }
 });
 
-songForm.addEventListener("input", () => {
+songForm.addEventListener("input", (event) => {
+  // Chord changes can change the detected key shown in the Auto option.
+  if (event.target.matches?.('[data-field="section-content"]')) {
+    renderKeyOptions();
+  }
   markPendingEdits();
 });
 

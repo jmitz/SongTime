@@ -11,7 +11,7 @@
 // Performance history is never deleted by a sync. Songbooks are managed on
 // Rainier only.
 
-const SONG_FIELDS = ["title", "authors", "ccli_num", "lyrics_json", "section_order_json"];
+const SONG_FIELDS = ["title", "authors", "ccli_num", "lyrics_json", "section_order_json", "song_key"];
 const AUDIT_FIELDS = ["audit_type", "initial", "chordPlay", "audit_status", "audit_note"];
 
 function sameFields(a, b, fields) {
@@ -91,12 +91,12 @@ function mergeDatabases({ base, pi, work }) {
   const songIdMap = new Map(); // Pi song id -> merged song id, or null if gone
 
   const insertSong = work.prepare(
-    `INSERT INTO songs (id, title, authors, ccli_num, lyrics_json, section_order_json, created_at, updated_at)
-     VALUES (@id, @title, @authors, @ccli_num, @lyrics_json, @section_order_json, @created_at, @updated_at)`,
+    `INSERT INTO songs (id, title, authors, ccli_num, lyrics_json, section_order_json, song_key, created_at, updated_at)
+     VALUES (@id, @title, @authors, @ccli_num, @lyrics_json, @section_order_json, @song_key, @created_at, @updated_at)`,
   );
   const updateSong = work.prepare(
     `UPDATE songs SET title = @title, authors = @authors, ccli_num = @ccli_num, lyrics_json = @lyrics_json,
-       section_order_json = @section_order_json, updated_at = @updated_at WHERE id = @id`,
+       section_order_json = @section_order_json, song_key = @song_key, updated_at = @updated_at WHERE id = @id`,
   );
   const deleteSong = work.prepare("DELETE FROM songs WHERE id = ?");
   const upsertAudit = work.prepare(

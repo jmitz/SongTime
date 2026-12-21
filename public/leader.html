@@ -150,16 +150,32 @@
             </button>
           </div>
           <div id="leader-edit-actions" class="leader-edit-actions" hidden>
-            <p class="muted">Drag chords in the song display, insert new ones, or select a chord to delete it.</p>
-            <label class="field">
-              <span>New chord</span>
-              <input id="new-chord-input" type="text" placeholder="C, Am, F/G" />
-            </label>
-            <div class="editor-actions">
-              <button id="insert-chord-button" class="button button-secondary" type="button">Insert chord</button>
-              <button id="delete-chord-button" class="button button-secondary" type="button">Delete selected</button>
-              <button id="save-chords-button" class="button" type="button">Save chord changes</button>
-              <button id="reset-chords-button" class="button button-secondary" type="button">Reset draft</button>
+            <div class="chord-toolbar-row">
+              <label class="chord-key">
+                <span>Key</span>
+                <select id="song-key-select" aria-label="Song key"></select>
+              </label>
+              <div id="chord-row-change" class="chord-row-inline" aria-label="Change the chord"></div>
+            </div>
+            <div id="chord-row-key" class="chord-row" aria-label="Chords in the key"></div>
+            <div id="chord-row-common" class="chord-row" aria-label="Other chords in the song and common chords"></div>
+            <div id="chord-row-bass" class="chord-row" aria-label="Bass note" hidden></div>
+            <div id="chord-other" class="chord-other" hidden>
+              <input
+                id="new-chord-input"
+                type="text"
+                placeholder="Other chord, e.g. C#dim7"
+                aria-label="Other chord"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+              />
+              <button id="insert-chord-button" class="button button-secondary" type="button">Use</button>
+            </div>
+            <div class="chord-edit-actions">
+              <button id="delete-chord-button" class="button button-secondary" type="button">Delete</button>
+              <button id="reset-chords-button" class="button button-secondary" type="button">Reset</button>
+              <button id="save-chords-button" class="button" type="button">Save</button>
             </div>
           </div>
         </aside>
@@ -169,6 +185,7 @@
     <script src="/app-menu.js" defer></script>
     <script src="/system-info.js" defer></script>
     <script src="/song-render.js" defer></script>
+    <script src="/chords.js" defer></script>
     <script src="/leader.js" defer></script>
   </body>
 </html>
