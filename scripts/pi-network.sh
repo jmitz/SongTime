@@ -91,6 +91,9 @@ autoconnect-priority=$priority
 [wifi]
 mode=infrastructure
 ssid=$ssid
+# 2 = power saving off. With it on, the Pi Zero answers slowly and unevenly
+# and phones and tablets often fail to find songtime.local.
+powersave=2
 
 [wifi-security]
 key-mgmt=wpa-psk
@@ -120,6 +123,7 @@ autoconnect=false
 [wifi]
 mode=ap
 ssid=$HOTSPOT_SSID
+powersave=2
 band=bg
 channel=6
 
