@@ -38,8 +38,19 @@ const remoteDb = "$HOME/SongTime/data/songlist.db";
 function run(command, commandArgs, options = {}) {
   return execFileSync(command, commandArgs, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
 }
-const ssh = (command) => run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, command]);
-const scp = (from, to) => run("scp", ["-q", "-o", "BatchMode=yes", from, to]);
+// Look the Pi up once (songtime.local -> IP) and connect to that address, so a
+// slow .local lookup can't make ssh or scp fail part way through a sync.
+function findPi() {
+  try {
+    const [ip, name] = run(path.join(__dirname, "pi-address.sh"), [host], { stdio: ["ignore", "pipe", "inherit"] }).trim().split(/\s+/);
+    return ["-o", `HostName=${ip}`, "-o", `HostKeyAlias=${name}`];
+  } catch {
+    throw new Error(`Could not find the Pi (${host}) on the network.`);
+  }
+}
+let piOptions = [];
+const ssh = (command) => run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", ...piOptions, host, command]);
+const scp = (from, to) => run("scp", ["-q", "-o", "BatchMode=yes", ...piOptions, from, to]);
 const stamp = () => new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
 
 async function snapshot(source, destination) {
@@ -93,6 +104,8 @@ async function main() {
   if (!fs.existsSync(dbPath)) throw new Error(`Rainier database not found: ${dbPath}`);
   if (!init && !fs.existsSync(basePath)) throw new Error("No sync base yet. Run once with --init to give the Pi Rainier's database.");
   fs.mkdirSync(backupDir, { recursive: true });
+  piOptions = findPi();
+  console.log(`Pi found at ${piOptions[1].slice("HostName=".length)}`);
   ssh("true");
 
   const time = stamp();
