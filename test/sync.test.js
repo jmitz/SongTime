@@ -149,3 +149,11 @@ test("an unchanged Pi changes nothing, and songbook edits on the Pi are only rep
   assert.equal(dbs.rainier.prepare("SELECT COUNT(*) AS count FROM songbooks").get().count, 0);
   assert.equal(report.warnings.length, 1);
 });
+
+test("a key set on the Pi is copied to Rainier", () => {
+  const dbs = setup();
+  dbs.pi.prepare("UPDATE songs SET song_key = 'D' WHERE id = 1").run();
+  const report = merge(dbs);
+  assert.equal(dbs.rainier.prepare("SELECT song_key FROM songs WHERE id = 1").get().song_key, "D");
+  assert.equal(report.conflicts.length, 0);
+});

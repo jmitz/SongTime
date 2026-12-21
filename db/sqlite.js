@@ -3,6 +3,7 @@ const path = require("path");
 const Database = require("better-sqlite3");
 const { loadSeedData } = require("./seed-data");
 const { migrateDatabase } = require("./migrations");
+const { isValidKey } = require("../public/chords");
 
 const DEFAULT_DB_PATH = path.join(__dirname, "..", "data", "songlist.db");
 const MANUAL_SONG_METADATA = [
@@ -41,7 +42,7 @@ function hydrateSectionTypes(db) {
 function hydrateSongs(db) {
   return db
     .prepare(
-      `SELECT songs.id, songs.title, songs.authors, songs.ccli_num, songs.lyrics_json, songs.section_order_json,
+      `SELECT songs.id, songs.title, songs.authors, songs.ccli_num, songs.lyrics_json, songs.section_order_json, songs.song_key,
               COALESCE(songaudit.initial, 0) AS initial,
               COALESCE(songaudit.chordPlay, 0) AS chordPlay
        FROM songs
@@ -54,6 +55,8 @@ function hydrateSongs(db) {
       title: song.title,
       authors: song.authors,
       ccliNum: song.ccli_num,
+    key: song.song_key || null,
+      key: song.song_key || null,
       audit: {
         initial: Boolean(song.initial),
         chordPlay: Boolean(song.chordPlay),
@@ -149,6 +152,7 @@ function mapSongRow(song) {
     title: song.title,
     authors: song.authors,
     ccliNum: song.ccli_num,
+    key: song.song_key || null,
     audit: {
       initial: Boolean(song.initial),
       chordPlay: Boolean(song.chordPlay),
@@ -242,10 +246,20 @@ function validateSongInput(input) {
     }
   }
 
+  // undefined = not sent (keep the saved key); null or "" = clear it.
+  let key;
+  if (input.key !== undefined) {
+    key = typeof input.key === "string" && input.key.trim() ? input.key.trim() : null;
+    if (key && !isValidKey(key)) {
+      throw new Error(`"${key}" is not a key SongTime knows.`);
+    }
+  }
+
   return {
     title,
     authors,
     ccliNum: ccliNum || null,
+    key,
     sections,
     sectionOrder,
   };
@@ -259,8 +273,8 @@ function createRepository(db) {
   let performanceLog = hydrateLatestPerformanceLog(db);
 
   const insertSong = db.prepare(
-    `INSERT INTO songs (title, authors, ccli_num, lyrics_json, section_order_json)
-     VALUES (@title, @authors, @ccli_num, @lyrics_json, @section_order_json)`,
+    `INSERT INTO songs (title, authors, ccli_num, lyrics_json, section_order_json, song_key)
+     VALUES (@title, @authors, @ccli_num, @lyrics_json, @section_order_json, @song_key)`,
   );
   const updateSong = db.prepare(
     `UPDATE songs
@@ -269,11 +283,12 @@ function createRepository(db) {
          ccli_num = @ccli_num,
          lyrics_json = @lyrics_json,
          section_order_json = @section_order_json,
+         song_key = CASE WHEN @key_sent THEN @song_key ELSE song_key END,
          updated_at = CURRENT_TIMESTAMP
      WHERE id = @id`,
   );
   const selectSongById = db.prepare(
-    `SELECT songs.id, songs.title, songs.authors, songs.ccli_num, songs.lyrics_json, songs.section_order_json,
+    `SELECT songs.id, songs.title, songs.authors, songs.ccli_num, songs.lyrics_json, songs.section_order_json, songs.song_key,
             COALESCE(songaudit.initial, 0) AS initial,
             COALESCE(songaudit.chordPlay, 0) AS chordPlay
      FROM songs
@@ -281,6 +296,7 @@ function createRepository(db) {
      WHERE songs.id = ?`,
   );
   const deleteSong = db.prepare("DELETE FROM songs WHERE id = ?");
+  const updateSongKey = db.prepare("UPDATE songs SET song_key = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
   const deleteSetlistEntries = db.prepare("DELETE FROM setlist_entries");
   const insertSetlistEntry = db.prepare(
     `INSERT INTO setlist_entries (song_id, position)
@@ -400,6 +416,8 @@ function createRepository(db) {
         ),
       ),
       section_order_json: JSON.stringify(validatedSong.sectionOrder),
+      song_key: validatedSong.key ?? null,
+      key_sent: validatedSong.key === undefined ? 0 : 1,
     };
 
     let savedSongId = songId;
@@ -650,6 +668,20 @@ function createRepository(db) {
 
       refreshSongs();
       return mapSongRow(songRow);
+    },
+    // Saves only the key; the song is not marked as edited.
+    setSongKey(songId, key) {
+      const numericSongId = Number(songId);
+      if (!Number.isInteger(numericSongId) || !songsById.has(numericSongId)) {
+        return null;
+      }
+      const nextKey = typeof key === "string" && key.trim() ? key.trim() : null;
+      if (nextKey && !isValidKey(nextKey)) {
+        throw new Error(`"${nextKey}" is not a key SongTime knows.`);
+      }
+      updateSongKey.run(nextKey, numericSongId);
+      refreshSongs();
+      return mapSongRow(selectSongById.get(numericSongId));
     },
     deleteSong(songId) {
       const numericSongId = Number(songId);

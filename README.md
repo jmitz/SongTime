@@ -133,6 +133,15 @@ The Pi (`songtime.local`, SSH alias `songtime` on Rainier) runs SongTime directl
 
 - One-time setup on the Pi: copy the app with `./scripts/deploy-pi.sh`, put `.env` in `~/SongTime`, then run `ssh -t songtime sudo bash ~/SongTime/scripts/pi-setup.sh`. It installs Node, enables the service, restricts SSH to key login, and lets the app user stop, start and restart `songtime` without a password.
 - Update the Pi's code: `./scripts/deploy-pi.sh`. It never overwrites the Pi's `data/` or `.env`.
+- Network setup: `sudo bash ~/SongTime/scripts/pi-network.sh` on the Pi, or with its SD card mounted on another Linux machine, `sudo bash scripts/pi-network.sh --card /media/$USER/rootfs /media/$USER/bootfs`. It asks for the Wi-Fi and hotspot passwords and stores them only on the Pi.
+
+Reaching the Pi:
+
+| Where | Address | Notes |
+|---|---|---|
+| Home Wi-Fi | `http://192.168.0.111:3000` | Use the address, not `songtime.local`: tablets often fail to look the name up. Reserve the address for the Pi in the router. |
+| No known Wi-Fi | `http://10.42.0.1:3000` | The Pi starts its own network, `songtime`, about 90 seconds after boot and returns to home Wi-Fi when it is back and nobody is connected. |
+| USB cable | `http://10.12.194.1:3000`, `ssh jdmitz@10.12.194.1` | Cable in the Pi's middle "USB" port (not "PWR"). Works without any Wi-Fi. |
 
 ## Sync With the Raspberry Pi
 

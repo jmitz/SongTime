@@ -135,3 +135,23 @@ test("missing administrator configuration fails closed", async (t) => {
   assert.equal((await fetch(url + "/api/shutdown", { method: "POST" })).status, 503);
   assert.equal((await fetch(url + "/user.html")).status, 200);
 });
+
+test("a song's key is saved, kept when a save leaves it out, and cleared on request", async (t) => {
+  const { url } = await startServer(t);
+  const headers = { authorization, origin: url, "Content-Type": "application/json" };
+  const payload = { title: "Key test", authors: "Test", sections: { V1: { content: "[G]Lyrics [D]here" } }, sectionOrder: ["V1"] };
+  const create = await fetch(url + "/api/songs", { method: "POST", headers, body: JSON.stringify({ ...payload, key: "G" }) });
+  const { song } = await create.json();
+  assert.equal(song.key, "G");
+
+  // A save without a key (as an older page would send) keeps the saved key.
+  const update = await fetch(url + `/api/songs/${song.id}`, { method: "PUT", headers, body: JSON.stringify(payload) });
+  assert.equal((await update.json()).song.key, "G");
+
+  const setKey = await fetch(url + `/api/songs/${song.id}/key`, { method: "PATCH", headers, body: JSON.stringify({ key: "Em" }) });
+  assert.equal((await setKey.json()).song.key, "Em");
+  assert.equal((await fetch(url + `/api/songs/${song.id}/key`, { method: "PATCH", headers, body: JSON.stringify({ key: "H" }) })).status, 400);
+  const cleared = await fetch(url + `/api/songs/${song.id}/key`, { method: "PATCH", headers, body: JSON.stringify({ key: null }) });
+  assert.equal((await cleared.json()).song.key, null);
+  assert.equal((await fetch(url + `/api/songs/${song.id}/key`, { method: "PATCH", body: "{}", headers: { "Content-Type": "application/json" } })).status, 401);
+});

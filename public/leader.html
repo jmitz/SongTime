@@ -54,14 +54,25 @@
         <details class="drawer-section" data-section="song" open>
           <summary>Song</summary>
           <div class="drawer-section-body">
-            <label class="field">
-              <span>Live song</span>
-              <select id="song-select"></select>
-            </label>
+            <div class="field live-song-field">
+              <span id="live-song-label">Live song</span>
+              <!-- The hidden select holds the song order and selection; the list
+                   below is what people see, because phone and tablet pickers
+                   ignore option colours. -->
+              <select id="song-select" hidden aria-hidden="true" tabindex="-1"></select>
+              <input id="song-filter" type="search" placeholder="Filter by title" aria-label="Filter songs by title" />
+              <div id="song-picker" class="song-picker" role="listbox" aria-labelledby="live-song-label"></div>
+              <p class="song-legend">
+                <span class="song-legend-dot song-status-new"></span>Needs first edit
+                <span class="song-legend-dot song-status-unlocked"></span>Unlocked
+                <span class="song-legend-dot song-status-locked"></span>Locked
+              </p>
+            </div>
             <label class="toggle">
               <input id="song-locked-toggle" type="checkbox" />
               <span>Song locked</span>
             </label>
+            <p id="song-lock-error" class="drawer-error" role="alert" hidden></p>
             <button id="add-current-song-button" class="button button-secondary" type="button">
               Add current song to set list
             </button>
@@ -117,6 +128,7 @@
           <div class="app-menu-clearance">
             <p class="eyebrow">Now Showing</p>
             <h1 id="song-title" class="song-title">Loading...</h1>
+            <p id="leader-alert" class="leader-alert" role="alert" hidden></p>
             <p id="song-meta" class="song-meta"></p>
           </div>
           <div class="song-header-side">
@@ -138,16 +150,32 @@
             </button>
           </div>
           <div id="leader-edit-actions" class="leader-edit-actions" hidden>
-            <p class="muted">Drag chords in the song display, insert new ones, or select a chord to delete it.</p>
-            <label class="field">
-              <span>New chord</span>
-              <input id="new-chord-input" type="text" placeholder="C, Am, F/G" />
-            </label>
-            <div class="editor-actions">
-              <button id="insert-chord-button" class="button button-secondary" type="button">Insert chord</button>
-              <button id="delete-chord-button" class="button button-secondary" type="button">Delete selected</button>
-              <button id="save-chords-button" class="button" type="button">Save chord changes</button>
-              <button id="reset-chords-button" class="button button-secondary" type="button">Reset draft</button>
+            <div class="chord-toolbar-row">
+              <label class="chord-key">
+                <span>Key</span>
+                <select id="song-key-select" aria-label="Song key"></select>
+              </label>
+              <div id="chord-row-change" class="chord-row-inline" aria-label="Change the chord"></div>
+            </div>
+            <div id="chord-row-key" class="chord-row" aria-label="Chords in the key"></div>
+            <div id="chord-row-common" class="chord-row" aria-label="Other chords in the song and common chords"></div>
+            <div id="chord-row-bass" class="chord-row" aria-label="Bass note" hidden></div>
+            <div id="chord-other" class="chord-other" hidden>
+              <input
+                id="new-chord-input"
+                type="text"
+                placeholder="Other chord, e.g. C#dim7"
+                aria-label="Other chord"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+              />
+              <button id="insert-chord-button" class="button button-secondary" type="button">Use</button>
+            </div>
+            <div class="chord-edit-actions">
+              <button id="delete-chord-button" class="button button-secondary" type="button">Delete</button>
+              <button id="reset-chords-button" class="button button-secondary" type="button">Reset</button>
+              <button id="save-chords-button" class="button" type="button">Save</button>
             </div>
           </div>
         </aside>
@@ -157,6 +185,7 @@
     <script src="/app-menu.js" defer></script>
     <script src="/system-info.js" defer></script>
     <script src="/song-render.js" defer></script>
+    <script src="/chords.js" defer></script>
     <script src="/leader.js" defer></script>
   </body>
 </html>
