@@ -3,6 +3,7 @@
 // It closes with its close button, Escape, a click on the backdrop, or after
 // any control marked data-menu-close is used. Collapsible sections
 // (<details data-section>) remember whether they were open, per page.
+// With data-one-section on the dialog, opening a section closes the others.
 (() => {
   const button = document.getElementById("app-menu-button");
   const dialog = document.getElementById("app-menu");
@@ -34,7 +35,10 @@
     }
   }
 
-  for (const section of dialog.querySelectorAll("details[data-section]")) {
+  const sections = [...dialog.querySelectorAll("details[data-section]")];
+  const oneSection = dialog.hasAttribute("data-one-section");
+
+  for (const section of sections) {
     const key = `songtime-drawer:${here}:${section.dataset.section}`;
     try {
       const stored = window.localStorage.getItem(key);
@@ -43,12 +47,24 @@
       // Storage can be unavailable (private windows); sections keep their defaults.
     }
     section.addEventListener("toggle", () => {
+      if (oneSection && section.open) {
+        for (const other of sections) if (other !== section) other.open = false;
+      }
       try {
         window.localStorage.setItem(key, section.open ? "open" : "closed");
       } catch {
         // Not remembered this time; nothing else depends on it.
       }
     });
+  }
+
+  // Saved state from before one-section mode can have several open: keep the first.
+  if (oneSection) {
+    let seen = false;
+    for (const section of sections) {
+      if (section.open && seen) section.open = false;
+      seen ||= section.open;
+    }
   }
 
   window.appMenu = { open, close, isOpen: () => dialog.open };

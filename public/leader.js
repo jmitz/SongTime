@@ -695,7 +695,7 @@ function updateEditControls() {
 
   editModeButton.hidden = locked;
   editModeButton.disabled = locked || isSaving || !currentSong;
-  editModeButton.textContent = enabled ? "Editing chords" : "Edit chords";
+  editModeButton.textContent = enabled ? "Editing" : "Edit";
   editModeButton.setAttribute("aria-pressed", String(enabled));
   editModeButton.classList.toggle("button-toggle-active", enabled);
   songLockedToggle.disabled = enabled || isSaving || isUpdatingLock || !currentSong;
@@ -1035,13 +1035,12 @@ function renderSetlist() {
   const visibleEntries = setList.filter((entry, index) => !isPerformingMode() || activeIndex < 0 || index >= activeIndex);
 
   if (visibleEntries.length === 0) {
-    const emptyState = document.createElement("p");
-    emptyState.className = "muted";
-    emptyState.textContent =
-      setList.length === 0
-        ? "Add the current song or generate a set list to keep a leader-ready order."
-        : "All songs in this set have been completed.";
-    setlistList.append(emptyState);
+    if (setList.length > 0) {
+      const emptyState = document.createElement("p");
+      emptyState.className = "muted";
+      emptyState.textContent = "All songs in this set have been completed.";
+      setlistList.append(emptyState);
+    }
     updateSetlistControls();
     return;
   }
