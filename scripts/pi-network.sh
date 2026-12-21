@@ -132,6 +132,10 @@ key-mgmt=wpa-psk
 proto=rsn
 pairwise=ccmp
 group=ccmp
+# pmf=1 (off) keeps it plain WPA2. Otherwise NetworkManager also offers WPA3
+# (SAE), which the Pi's Wi-Fi chip can't do as a hotspot, and phones then
+# report a wrong password.
+pmf=1
 psk=$HOTSPOT_PASSWORD
 
 [ipv4]
