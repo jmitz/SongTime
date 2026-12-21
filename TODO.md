@@ -19,8 +19,6 @@
   - Turn off the Pi's Wi-Fi power saving (command below; also in scripts/pi-network.sh for new setups). Ping times to the Pi ranged from 2 to 104 ms with it on.
     `sudo nmcli connection modify Lothlorien 802-11-wireless.powersave 2` (and the same for Lothlorien_ext and "SongTime hotspot")
 
-[] Chord edits in more than one section can be lost. In the leader's chord editor, moving chords in one section, switching to another and saving saves only the current section and discards the other section's unsaved changes without warning. Save every changed section at once, or warn before switching.
-
 [] Error messages are still raw in places. "Failed to fetch" means SongTime could not be reached; only the song lock explains this in plain words. Use the same wording for chord saves, set list changes, the CCLI log and the editor.
 
 [] Edits made on the Pi stay there until a sync. As of 2026-12-20 the Pi has edits Rainier lacks (More Precious Than Silver, My Father's World). Run `node scripts/sync-pi.js` from Rainier after using the Pi.
@@ -46,6 +44,12 @@
 [] Make audience suggestions count toward song popularity (ties in with the popularity item above).
 
 ## Completed
+
+[X] Chord picker in the leader's chord toolbar: the song's key (detected from its chords, or saved with the song) with buttons for the chords in the song, the key's six main chords and its common extras, plus 7 / maj7 / sus / 2 / m / bass-note changes and a box for other chords. Pick a chord, then tap the lyrics to place it or tap a chord to replace it. The song editor has a Key menu too.
+
+[X] Saving chords saves every changed section, not only the one on screen (switching sections no longer loses unsaved changes).
+
+[X] Chord data cleanup: section names in chord brackets (Once Again, It Is Well, Mighty to Save, Wayfaring Stranger), broken brackets (His Banner Over Me, Wayfaring Stranger), B#m to Bm (Take My Life), E#m7 to F#m7 (More Precious Than Silver), and GM7/DM7/FMaj7 spelled maj7.
 
 [X] Song lock and chord saves from tablets: sign-ins now survive server restarts, lock errors are shown beside the toggle, chords can be dragged by touch, and saving chords no longer blanks the song's author.
 
