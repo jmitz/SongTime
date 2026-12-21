@@ -1851,6 +1851,9 @@ async function saveChordChanges() {
       },
       body: JSON.stringify({
         title: currentSong.title,
+        // Sent back unchanged: the server saves the whole song, so a missing
+        // field would be blanked.
+        authors: currentSong.authors || "",
         ccliNum: currentSong.ccliNum || "",
         sectionOrder: currentSong.sectionOrder,
         sections: updatedSections,
