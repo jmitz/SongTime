@@ -19,6 +19,10 @@ const leaderCount = document.getElementById("leader-count");
 const userCount = document.getElementById("user-count");
 const editModeButton = document.getElementById("edit-mode-button");
 const songLockedToggle = document.getElementById("song-locked-toggle");
+const songFilter = document.getElementById("song-filter");
+const songPicker = document.getElementById("song-picker");
+const songLockError = document.getElementById("song-lock-error");
+const leaderAlert = document.getElementById("leader-alert");
 const leaderEditPanel = document.getElementById("leader-edit-panel");
 const editStatus = document.getElementById("edit-status");
 const closeEditPanelButton = document.getElementById("close-edit-panel-button");
@@ -65,6 +69,29 @@ const MAX_SWIPE_OFF_AXIS = 42;
 const SCROLL_SPEED_STEP = 1;
 const MAX_SCROLL_SPEED = 60;
 let swipeState = null;
+
+const SIGN_IN_EXPIRED = "Your sign-in has expired. Reload the page to sign in again.";
+
+// Reads a JSON reply. A refused sign-in, or a reply that is not JSON (an
+// error page), becomes a readable error instead of a parse failure.
+async function readResponse(response) {
+  if (response.status === 401) {
+    throw new Error(SIGN_IN_EXPIRED);
+  }
+  try {
+    return await response.json();
+  } catch {
+    if (!response.ok) {
+      throw new Error(`The server refused the request (${response.status}).`);
+    }
+    throw new Error("The server sent an unreadable reply.");
+  }
+}
+
+function showLeaderAlert(message) {
+  leaderAlert.textContent = message || "";
+  leaderAlert.hidden = !message;
+}
 
 function getSongStatusColor(song) {
   if (!song?.audit?.initial) {
@@ -181,6 +208,33 @@ function syncSongSelectColor(songId = songSelect.value) {
   const song = currentSong && String(currentSong.id) === String(songId) ? currentSong : null;
   const selectedSong = song || Array.from(songSelect.options).find((option) => option.value === String(songId));
   songSelect.style.color = selectedSong?.dataset?.color || getSongStatusColor(song);
+  if (song) {
+    // The live song's lock may have just changed; recolour its entry.
+    const item = songPicker.querySelector(`[data-song-id="${CSS.escape(String(song.id))}"]`);
+    if (item) item.style.color = getSongStatusColor(song);
+  }
+  markPickedSong(songId);
+}
+
+function markPickedSong(songId) {
+  for (const item of songPicker.children) {
+    const selected = item.dataset.songId === String(songId);
+    item.setAttribute("aria-selected", String(selected));
+  }
+}
+
+// Scroll the song list (not the whole menu) so the live song is in view.
+function scrollPickedSongIntoView() {
+  const item = songPicker.querySelector('[aria-selected="true"]');
+  if (!item || item.hidden) return;
+  songPicker.scrollTop = item.offsetTop - (songPicker.clientHeight - item.offsetHeight) / 2;
+}
+
+function filterSongPicker() {
+  const query = songFilter.value.trim().toLowerCase();
+  for (const item of songPicker.children) {
+    item.hidden = Boolean(query) && !item.textContent.toLowerCase().includes(query);
+  }
 }
 
 function disableEditMode() {
@@ -930,6 +984,19 @@ function renderSongOptions(songs) {
     songSelect.value = String(previousSelection);
   }
 
+  songPicker.replaceChildren(
+    ...songs.map((song) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "song-picker-item";
+      item.setAttribute("role", "option");
+      item.dataset.songId = String(song.id);
+      item.textContent = song.title;
+      item.style.color = getSongStatusColor(song);
+      return item;
+    }),
+  );
+  filterSongPicker();
   syncSongSelectColor(songSelect.value);
 }
 
@@ -1148,7 +1215,7 @@ async function saveSetlist(songIds, statusMessage = "Saving set list...") {
       },
       body: JSON.stringify({ songIds }),
     });
-    const data = await response.json();
+    const data = await readResponse(response);
     if (!response.ok) {
       throw new Error(data.error || "Unable to save set list.");
     }
@@ -1228,7 +1295,7 @@ async function setPerformingMode(nextValue) {
       },
       body: JSON.stringify(nextValue ? { songId: startSongId } : {}),
     });
-    const data = await response.json();
+    const data = await readResponse(response);
     if (!response.ok) {
       throw new Error(data.error || "Unable to update event status.");
     }
@@ -1268,7 +1335,7 @@ async function clearCcliLog() {
     const response = await fetch("/api/performance-log", {
       method: "DELETE",
     });
-    const data = await response.json();
+    const data = await readResponse(response);
     if (!response.ok) {
       throw new Error(data.error || "Unable to clear CCLI log.");
     }
@@ -1400,6 +1467,7 @@ function connect() {
   socket = new WebSocket(`${protocol}://${window.location.host}`);
 
   socket.addEventListener("open", () => {
+    showLeaderAlert("");
     socket.send(JSON.stringify({ type: "register", role: "leader" }));
   });
 
@@ -1428,7 +1496,11 @@ function connect() {
     }
   });
 
-  socket.addEventListener("close", () => {
+  socket.addEventListener("close", (event) => {
+    if (event.code === 1008) {
+      // The server no longer accepts this page as the leader.
+      showLeaderAlert(SIGN_IN_EXPIRED);
+    }
     window.setTimeout(connect, 1000);
   });
 }
@@ -1785,7 +1857,7 @@ async function saveChordChanges() {
       }),
     });
 
-    const data = await response.json();
+    const data = await readResponse(response);
     if (!response.ok) {
       throw new Error(data.error || "Unable to save section.");
     }
@@ -1812,6 +1884,7 @@ async function setSongLocked(locked) {
   }
 
   isUpdatingLock = true;
+  songLockError.hidden = true;
   updateEditControls();
   setEditStatus(locked ? "Locking song..." : "Unlocking song...");
 
@@ -1824,7 +1897,7 @@ async function setSongLocked(locked) {
       body: JSON.stringify({ locked }),
     });
 
-    const data = await response.json();
+    const data = await readResponse(response);
     if (!response.ok) {
       throw new Error(data.error || "Unable to update song lock.");
     }
@@ -1835,12 +1908,33 @@ async function setSongLocked(locked) {
     renderSong(currentSong, currentSection);
   } catch (error) {
     songLockedToggle.checked = isSongLocked(currentSong);
+    // Shown beside the toggle: the chord toolbar (and its status) is hidden
+    // unless chords are being edited.
+    // fetch() rejects with a TypeError when the server cannot be reached.
+    const reason = error instanceof TypeError ? "SongTime could not be reached; check the connection." : error.message;
+    songLockError.textContent = `${locked ? "Could not lock" : "Could not unlock"} the song. ${reason}`;
+    songLockError.hidden = false;
+    songLockError.scrollIntoView({ block: "nearest", behavior: "smooth" });
     setEditStatus(error.message, true);
   } finally {
     isUpdatingLock = false;
     updateEditControls();
   }
 }
+
+songPicker.addEventListener("click", (event) => {
+  const item = event.target.closest(".song-picker-item");
+  if (!item) return;
+  songSelect.value = item.dataset.songId;
+  songSelect.dispatchEvent(new Event("change"));
+  window.appMenu?.close();
+});
+
+songFilter.addEventListener("input", filterSongPicker);
+
+document.getElementById("app-menu-button").addEventListener("click", () => {
+  requestAnimationFrame(scrollPickedSongIntoView);
+});
 
 songSelect.addEventListener("change", () => {
   syncSongSelectColor(songSelect.value);

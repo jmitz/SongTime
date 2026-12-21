@@ -54,14 +54,25 @@
         <details class="drawer-section" data-section="song" open>
           <summary>Song</summary>
           <div class="drawer-section-body">
-            <label class="field">
-              <span>Live song</span>
-              <select id="song-select"></select>
-            </label>
+            <div class="field live-song-field">
+              <span id="live-song-label">Live song</span>
+              <!-- The hidden select holds the song order and selection; the list
+                   below is what people see, because phone and tablet pickers
+                   ignore option colours. -->
+              <select id="song-select" hidden aria-hidden="true" tabindex="-1"></select>
+              <input id="song-filter" type="search" placeholder="Filter by title" aria-label="Filter songs by title" />
+              <div id="song-picker" class="song-picker" role="listbox" aria-labelledby="live-song-label"></div>
+              <p class="song-legend">
+                <span class="song-legend-dot song-status-new"></span>Needs first edit
+                <span class="song-legend-dot song-status-unlocked"></span>Unlocked
+                <span class="song-legend-dot song-status-locked"></span>Locked
+              </p>
+            </div>
             <label class="toggle">
               <input id="song-locked-toggle" type="checkbox" />
               <span>Song locked</span>
             </label>
+            <p id="song-lock-error" class="drawer-error" role="alert" hidden></p>
             <button id="add-current-song-button" class="button button-secondary" type="button">
               Add current song to set list
             </button>
@@ -117,6 +128,7 @@
           <div class="app-menu-clearance">
             <p class="eyebrow">Now Showing</p>
             <h1 id="song-title" class="song-title">Loading...</h1>
+            <p id="leader-alert" class="leader-alert" role="alert" hidden></p>
             <p id="song-meta" class="song-meta"></p>
           </div>
           <div class="song-header-side">
