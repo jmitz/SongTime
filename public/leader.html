@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>SongList Leader</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
@@ -24,6 +26,10 @@
           <h2 id="app-menu-title" class="app-menu-title">Leader</h2>
           <button class="app-menu-close" type="button" aria-label="Close menu" data-menu-close>×</button>
         </div>
+        <label id="fullscreen-option" class="toggle app-menu-toggle" hidden>
+          <input id="fullscreen-toggle" type="checkbox" />
+          <span>Full screen</span>
+        </label>
 
         <details class="drawer-section" data-section="setlist" open>
           <summary>Set List</summary>
@@ -187,5 +193,6 @@
     <script src="/song-render.js" defer></script>
     <script src="/chords.js" defer></script>
     <script src="/leader.js" defer></script>
+    <script src="/leader-fullscreen.js" defer></script>
   </body>
 </html>
