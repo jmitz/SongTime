@@ -7,6 +7,7 @@ const { WebSocketServer } = require("ws");
 const { initializeDatabase } = require("./db/sqlite");
 const { createAuth } = require("./lib/auth");
 const { parseMessage } = require("./lib/ws-message");
+const { isValidKey, songKey, transposeSong } = require("./public/chords");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 const PORT = Number(process.env.PORT || 3000);
@@ -36,6 +37,9 @@ const state = {
   currentSectionPartIndex: 0,
   scrollRatio: 0,
   scrollSpeed: 3,
+  // Temporary key the live song is played in (null = as written). Every
+  // screen shows the chords in this key; it resets when the song changes.
+  playKey: null,
   leaderCount: 0,
   userCount: 0,
 };
@@ -63,6 +67,7 @@ function serializeState() {
     currentSectionPartIndex: state.currentSectionPartIndex,
     scrollRatio: state.scrollRatio,
     scrollSpeed: state.scrollSpeed,
+    playKey: state.playKey,
     currentSong,
     currentSection: getCurrentSection(currentSong),
     setList: repository.listSetlist(),
@@ -211,6 +216,28 @@ app.patch("/api/songs/:id/key", (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
+});
+
+// Rewrite every chord of the song into another key and save that key with it.
+app.post("/api/songs/:id/transpose", (req, res) => {
+  const key = req.body?.key;
+  if (typeof key !== "string" || !isValidKey(key)) {
+    res.status(400).json({ error: "Choose a key to move the song to." });
+    return;
+  }
+  const song = repository.getSong(req.params.id);
+  if (!song) {
+    res.status(404).json({ error: "Song not found." });
+    return;
+  }
+  if (!songKey(song)) {
+    res.status(400).json({ error: "This song has no chords to move." });
+    return;
+  }
+  if (song.id === state.currentSongId) {
+    state.playKey = null;
+  }
+  handleSongMutation(req, res, () => repository.updateSong(song.id, transposeSong(song, key)));
 });
 
 app.patch("/api/songs/:id/lock", (req, res) => {
@@ -447,6 +474,7 @@ wss.on("connection", (socket, req) => {
       state.scrollRatio = 0;
       state.scrollSpeed = 0;
       if (songChanged) {
+        state.playKey = null;
         recordSongForActivePerformance(song.id);
       }
       broadcastState();
@@ -481,6 +509,21 @@ wss.on("connection", (socket, req) => {
       const scrollRatio = Math.max(0, Math.min(1, message.scrollRatio));
       state.scrollRatio = scrollRatio;
       broadcast({ type: "scroll", payload: { scrollRatio } });
+      return;
+    }
+
+    if (message.type === "set-play-key") {
+      const key = typeof message.key === "string" && message.key ? message.key : null;
+      const song = getCurrentSong();
+      if (message.songId !== undefined && message.songId !== String(song.id)) {
+        return;
+      }
+      if (key && !isValidKey(key)) {
+        return;
+      }
+      // Choosing the written key again clears the temporary key.
+      state.playKey = key && key !== songKey(song) ? key : null;
+      broadcastState();
       return;
     }
 

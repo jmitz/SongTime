@@ -735,8 +735,70 @@ body.user-page .song-stage {
 }
 
 /* Song locked sits on its own full-width row under the quick row. */
+.app-menu-lock-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
 .app-menu-lock-toggle {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Temporary key for the live song, beside Song locked. */
+.play-key-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid rgba(76, 54, 31, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 248, 239, 0.92);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.play-key-select {
+  width: auto;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 1px solid rgba(76, 54, 31, 0.16);
+  border-radius: 10px;
+  background: #fffdf9;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+
+@media (max-width: 380px) {
+  .play-key-field {
+    padding-left: 6px;
+  }
+
+  .play-key-field > span {
+    display: none;
+  }
+}
+
+/* Chord editor: Play in (temporary) and Save in key (rewrites the chords). */
+.chord-transpose-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chord-transpose-row .chord-key {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chord-transpose-row .button {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 12px;
 }
 
 .app-menu-fit .drawer-section-body > .setlist-list:empty {
