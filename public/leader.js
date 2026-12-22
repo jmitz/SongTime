@@ -29,6 +29,9 @@ const closeEditPanelButton = document.getElementById("close-edit-panel-button");
 const leaderEditActions = document.getElementById("leader-edit-actions");
 const newChordInput = document.getElementById("new-chord-input");
 const songKeySelect = document.getElementById("song-key-select");
+const playKeySelect = document.getElementById("play-key-select");
+const editPlayKeySelect = document.getElementById("edit-play-key-select");
+const savePlayKeyButton = document.getElementById("save-play-key-button");
 const chordRowKey = document.getElementById("chord-row-key");
 const chordRowCommon = document.getElementById("chord-row-common");
 const chordRowChange = document.getElementById("chord-row-change");
@@ -49,6 +52,9 @@ let scrollPosition = 0;
 let selectedSongId = null;
 let currentSong = null;
 let currentSection = null;
+// Temporary key the live song is played in (from the server; null = as written).
+let playKey = null;
+let isTransposing = false;
 let currentSectionIndex = 0;
 let currentSectionPartIndex = 0;
 let isSaving = false;
@@ -327,7 +333,96 @@ function formatSongMeta(song) {
     parts.push(`CCLI ${song.ccliNum}`);
   }
 
+  const writtenKey = song && window.SongChords?.songKey(song);
+  if (playKey && writtenKey && song?.id === currentSong?.id) {
+    parts.push(`Key ${playKey} (written in ${writtenKey})`);
+  }
+
   return parts.join(" • ");
+}
+
+// The song as everyone is playing it: chords moved into the temporary key.
+// Chord editing always works on the song as written.
+function getPlaySong(song) {
+  return playKey && window.SongChords ? window.SongChords.transposeSong(song, playKey) : song;
+}
+
+// Both key menus (the menu's and the chord editor's) list the twelve keys of
+// the song's kind with their distance from the written key.
+function renderPlayKeySelects() {
+  const writtenKey = currentSong && window.SongChords ? window.SongChords.songKey(currentSong) : null;
+  for (const select of [playKeySelect, editPlayKeySelect]) {
+    const signature = `${writtenKey}`;
+    if (select.dataset.for !== signature) {
+      if (!writtenKey) {
+        select.replaceChildren(new Option("No chords", ""));
+      } else {
+        const options = window.SongChords.transposeChoices(writtenKey)
+          .sort((a, b) => a.semitones - b.semitones)
+          .map(({ key, semitones }) =>
+            semitones === 0
+              ? new Option(`${key} (written)`, "")
+              : new Option(`${key} ${semitones > 0 ? "+" : "−"}${Math.abs(semitones)}`, key));
+        select.replaceChildren(...options);
+      }
+      select.dataset.for = signature;
+    }
+    select.value = playKey && writtenKey ? playKey : "";
+    select.disabled = !writtenKey || isTransposing || !socket || socket.readyState !== WebSocket.OPEN;
+  }
+  updatePlayKeyButton();
+}
+
+function updatePlayKeyButton() {
+  const locked = isSongLocked();
+  savePlayKeyButton.textContent = playKey ? `Save in ${playKey}` : "Save in key";
+  savePlayKeyButton.title = playKey
+    ? `Rewrite the song's chords in ${playKey} and keep that key`
+    : "Choose a key under Play in first";
+  savePlayKeyButton.disabled =
+    !playKey || !isEditModeEnabled() || locked || isSaving || isTransposing || hasUnsavedChords();
+}
+
+function sendPlayKey(key) {
+  if (!currentSong || socket?.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify({ type: "set-play-key", key: key || null, songId: String(currentSong.id) }));
+}
+
+// Rewrite every chord in the temporary key and save it as the song's key.
+async function saveSongInPlayKey() {
+  if (!currentSong || !playKey || hasUnsavedChords()) return;
+  const key = playKey;
+  isTransposing = true;
+  updateEditControls();
+  setEditStatus(`Moving the song to ${key}...`);
+  try {
+    const response = await fetch(`/api/songs/${currentSong.id}/transpose`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    const data = await readResponse(response);
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to move the song to another key.");
+    }
+    // The server's state update may arrive before or after this reply, so
+    // redraw from the saved song here as well.
+    playKey = null;
+    currentSong = data.song;
+    clearDraftsForSong(data.song.id);
+    currentSection = getSectionById(data.song, currentSection?.id) || resolveSection(data.song, null, currentSectionIndex);
+    resetDraft(currentSection?.content || "");
+    disarmChord();
+    clearSelectedChord();
+    renderSong(data.song, currentSection);
+    setEditStatus(`Saved in ${key}`);
+  } catch (error) {
+    setEditStatus(error instanceof TypeError ? "SongTime could not be reached; the song was not changed" : error.message, true);
+  } finally {
+    isTransposing = false;
+    renderPlayKeySelects();
+    updateEditControls();
+  }
 }
 
 function getCurrentSectionKey(song = currentSong, section = currentSection) {
@@ -713,6 +808,7 @@ function updateEditControls() {
   saveChordsButton.disabled = !enabled || !hasUnsavedChords() || isSaving || locked;
   resetChordsButton.disabled = !enabled || isSaving || locked || !draftSectionLines;
   songKeySelect.disabled = !enabled || isSaving || isSavingKey || locked;
+  updatePlayKeyButton();
   renderChordPicker();
 }
 
@@ -752,6 +848,9 @@ function syncEditPanel() {
   } else if (hasUnsavedChords()) {
     const count = getDirtyDrafts().length;
     setEditStatus(count > 1 ? `Unsaved changes in ${count} sections` : "Unsaved changes");
+  } else if (playKey) {
+    // Editing works on the song as written; the band still sees the play key.
+    setEditStatus(`Chords as written (${window.SongChords.songKey(currentSong)}); playing in ${playKey}`);
   } else {
     setEditStatus(`${formatSectionLabel(currentSection)}: pick a chord, tap the lyrics`);
   }
@@ -958,9 +1057,10 @@ function renderSong(song, section) {
     ensureDraftForCurrentSection();
     songContent.replaceChildren(renderAllSections(song));
   } else {
-    songContent.replaceChildren(renderLiveSong(song));
+    songContent.replaceChildren(renderLiveSong(getPlaySong(song)));
   }
 
+  renderPlayKeySelects();
   syncEditPanel();
 }
 
@@ -1417,6 +1517,7 @@ function applyState(state) {
     }
   }
 
+  playKey = state.playKey ?? null;
   renderSong(state.currentSong, nextSection);
   songSelect.value = state.currentSongId;
   syncSongSelectColor(state.currentSongId);
@@ -2369,6 +2470,14 @@ leaderEditActions.addEventListener("click", (event) => {
 
 songKeySelect.addEventListener("change", () => {
   saveSongKey(songKeySelect.value);
+});
+
+for (const select of [playKeySelect, editPlayKeySelect]) {
+  select.addEventListener("change", () => sendPlayKey(select.value));
+}
+
+savePlayKeyButton.addEventListener("click", () => {
+  saveSongInPlayKey();
 });
 
 deleteChordButton.addEventListener("click", () => {

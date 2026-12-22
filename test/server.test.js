@@ -155,3 +155,54 @@ test("a song's key is saved, kept when a save leaves it out, and cleared on requ
   assert.equal((await cleared.json()).song.key, null);
   assert.equal((await fetch(url + `/api/songs/${song.id}/key`, { method: "PATCH", body: "{}", headers: { "Content-Type": "application/json" } })).status, 401);
 });
+
+test("a temporary key reaches every screen and resets with the next song", async (t) => {
+  const { url, wsUrl } = await startServer(t);
+  const login = await fetch(url + "/leader.html", { headers: { authorization } });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const leader = await connect(t, wsUrl, { headers: { cookie, origin: url } });
+  leader.send(JSON.stringify({ type: "register", role: "leader" }));
+  const audience = await connect(t, wsUrl);
+  audience.send(JSON.stringify({ type: "register", role: "user" }));
+  await waitFor(() => audience.messages.some((m) => m.type === "state" && m.payload.userCount === 1));
+  const firstState = audience.messages.find((m) => m.type === "state").payload;
+  assert.equal(firstState.playKey, null);
+
+  leader.send(JSON.stringify({ type: "set-play-key", key: "Bb", songId: String(firstState.currentSongId) }));
+  await waitFor(() => audience.messages.some((m) => m.type === "state" && m.payload.playKey === "Bb"));
+
+  // Not a key, or meant for another song: ignored.
+  leader.send(JSON.stringify({ type: "set-play-key", key: "H" }));
+  leader.send(JSON.stringify({ type: "set-play-key", key: "C", songId: "999999" }));
+  // An audience screen cannot change it.
+  audience.send(JSON.stringify({ type: "set-play-key", key: "D" }));
+
+  const songs = (await (await fetch(url + "/api/songs")).json()).songs;
+  const other = songs.find((song) => song.id !== firstState.currentSongId);
+  leader.send(JSON.stringify({ type: "set-song", songId: String(other.id) }));
+  await waitFor(() => audience.messages.some((m) => m.type === "state" && m.payload.currentSongId === other.id));
+  const states = audience.messages.filter((m) => m.type === "state").map((m) => m.payload);
+  assert.ok(!states.some((s) => ["H", "C", "D"].includes(s.playKey)));
+  assert.equal(states.at(-1).playKey, null);
+});
+
+test("a song is moved to another key for good", async (t) => {
+  const { url } = await startServer(t);
+  const headers = { authorization, origin: url, "Content-Type": "application/json" };
+  const payload = { title: "Move me", authors: "Test", sections: { V1: { content: "[G]Lyrics [D/F#]here [Em]now" } }, sectionOrder: ["V1"] };
+  const { song } = await (await fetch(url + "/api/songs", { method: "POST", headers, body: JSON.stringify(payload) })).json();
+
+  const moved = await fetch(url + `/api/songs/${song.id}/transpose`, { method: "POST", headers, body: JSON.stringify({ key: "A" }) });
+  assert.equal(moved.status, 200);
+  const { song: saved } = await moved.json();
+  assert.equal(saved.key, "A");
+  assert.equal(saved.sections.V1.content, "[A]Lyrics [E/G#]here [F#m]now");
+  assert.equal(saved.authors, "Test");
+
+  assert.equal((await fetch(url + `/api/songs/${song.id}/transpose`, { method: "POST", headers, body: JSON.stringify({ key: "H" }) })).status, 400);
+  assert.equal((await fetch(url + "/api/songs/999999/transpose", { method: "POST", headers, body: JSON.stringify({ key: "A" }) })).status, 404);
+  assert.equal(
+    (await fetch(url + `/api/songs/${song.id}/transpose`, { method: "POST", body: JSON.stringify({ key: "C" }), headers: { "Content-Type": "application/json" } })).status,
+    401,
+  );
+});

@@ -30,6 +30,7 @@
       root: pitchOf(letter, accidental),
       rootName: letter + accidental,
       minor: Boolean(minor),
+      quality: minor,
       extension,
       bass: bassLetter ? pitchOf(bassLetter, bassAccidental) : null,
       bassName: bassLetter ? bassLetter + bassAccidental : null,
@@ -163,7 +164,80 @@
     return chord.rootName + (minor ? "m" : "") + next + bass;
   }
 
+  // Semitones up from one key to another. A minor key counts as its relative
+  // major, so G to Em is no change and G to A is 2.
+  function majorTonic(key) {
+    const { tonic, minor } = keyTonic(key);
+    return minor ? (tonic + 3) % 12 : tonic;
+  }
+
+  function keyShift(fromKey, toKey) {
+    return (majorTonic(toKey) - majorTonic(fromKey) + 12) % 12;
+  }
+
+  // One chord moved up by `semitones`, spelt for `key` (sharps or flats).
+  // Anything that is not a chord is left alone.
+  function transposeChord(text, semitones, key) {
+    const chord = parseChord(text);
+    if (!chord || semitones % 12 === 0) return text;
+    const bass = chord.bassName ? `/${noteName(chord.bass + semitones, key)}` : "";
+    return noteName(chord.root + semitones, key) + chord.quality + chord.extension + bass;
+  }
+
+  // "[G]Amazing [C]grace" with every chord moved.
+  function transposeContent(content, semitones, key) {
+    if (semitones % 12 === 0) return String(content ?? "");
+    return String(content ?? "").replace(/\[([^\]]+)\]/g, (whole, inner) => {
+      const moved = transposeChord(inner.trim(), semitones, key);
+      return moved === inner.trim() ? whole : `[${moved}]`;
+    });
+  }
+
+  function songChordNames(song) {
+    const names = [];
+    for (const section of Object.values(song?.sections || {})) names.push(...chordsInContent(section?.content));
+    return names.filter(isChord);
+  }
+
+  // The key a song is written in: the saved key, else the one its chords
+  // suggest, else null (no chords).
+  function songKey(song) {
+    if (song?.key) return song.key;
+    return detectKey(songChordNames(song))?.key || null;
+  }
+
+  // A copy of the song with every section's chords moved into `toKey`.
+  // Unchanged when the song has no chords or is already in that key.
+  function transposeSong(song, toKey) {
+    const fromKey = songKey(song);
+    if (!song || !toKey || !fromKey || !isValidKey(toKey)) return song;
+    const semitones = keyShift(fromKey, toKey);
+    if (semitones === 0 && fromKey === toKey) return song;
+    const sections = {};
+    for (const [id, section] of Object.entries(song.sections || {})) {
+      sections[id] = { ...section, content: transposeContent(section?.content, semitones, toKey) };
+    }
+    return { ...song, key: toKey, sections };
+  }
+
+  // Keys to offer for a song in `key`: the twelve of the same kind (major or
+  // minor), each with its distance, from the written key round the circle.
+  function transposeChoices(key) {
+    const list = keyTonic(key).minor ? MINOR_KEYS : MAJOR_KEYS;
+    return list.map((name) => {
+      const up = keyShift(key, name);
+      return { key: name, semitones: up > 6 ? up - 12 : up };
+    });
+  }
+
   return {
+    keyShift,
+    transposeChord,
+    transposeContent,
+    transposeSong,
+    transposeChoices,
+    songKey,
+    songChordNames,
     parseChord,
     isChord,
     isValidKey,

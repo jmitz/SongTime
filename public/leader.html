@@ -38,10 +38,18 @@
             Edit
           </button>
         </div>
-        <label class="toggle app-menu-toggle app-menu-lock-toggle">
-          <input id="song-locked-toggle" type="checkbox" />
-          <span>Song locked</span>
-        </label>
+        <div class="app-menu-lock-row">
+          <label class="toggle app-menu-toggle app-menu-lock-toggle">
+            <input id="song-locked-toggle" type="checkbox" />
+            <span>Song locked</span>
+          </label>
+          <!-- Temporary key for the live song: every screen shows the chords
+               in it until the next song. -->
+          <label class="play-key-field" title="Play the live song in another key until the next song">
+            <span>Key</span>
+            <select id="play-key-select" class="play-key-select" aria-label="Play the live song in key"></select>
+          </label>
+        </div>
         <p id="song-lock-error" class="drawer-error" role="alert" hidden></p>
 
         <details class="drawer-section" data-section="setlist" open>
@@ -179,6 +187,13 @@
                 spellcheck="false"
               />
               <button id="insert-chord-button" class="button button-secondary" type="button">Use</button>
+            </div>
+            <div class="chord-transpose-row">
+              <label class="chord-key" title="Play in another key until the next song">
+                <span>Play in</span>
+                <select id="edit-play-key-select" class="play-key-select" aria-label="Play in key"></select>
+              </label>
+              <button id="save-play-key-button" class="button button-secondary" type="button" disabled>Save in key</button>
             </div>
             <div class="chord-edit-actions">
               <button id="delete-chord-button" class="button button-secondary" type="button">Delete</button>

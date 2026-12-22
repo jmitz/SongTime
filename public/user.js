@@ -25,6 +25,16 @@ function getShowChords() {
   return showChordsToggle.checked;
 }
 
+// The key the leader is playing the live song in (null = as written).
+let playKey = null;
+
+// The song as this screen shows it: the chords moved into the leader's key.
+// A per-person capo or tuning offset would be applied here as well.
+function getViewSong(song) {
+  if (!song || !playKey || !window.SongChords) return song;
+  return window.SongChords.transposeSong(song, playKey);
+}
+
 function resolveSection(song, section, sectionIndex = 0) {
   if (section) {
     return section;
@@ -88,6 +98,10 @@ function formatSongMeta(song) {
 
   if (song?.ccliNum) {
     parts.push(`CCLI ${song.ccliNum}`);
+  }
+
+  if (playKey && getShowChords()) {
+    parts.push(`Key ${playKey}`);
   }
 
   return parts.join(" • ");
@@ -520,10 +534,10 @@ function connect() {
         setList = message.payload.setList;
         renderPickSongList();
       }
-      renderSong(
-        message.payload.currentSong,
-        resolveSection(message.payload.currentSong, message.payload.currentSection, message.payload.currentSectionIndex),
-      );
+      playKey = message.payload.playKey ?? null;
+      const song = getViewSong(message.payload.currentSong);
+      const section = resolveSection(song, message.payload.currentSection, message.payload.currentSectionIndex);
+      renderSong(song, section && song?.sections?.[section.id] ? { ...section, content: song.sections[section.id].content } : section);
       setScrollSpeed(message.payload.scrollSpeed);
       applyScroll(message.payload.scrollRatio);
     }
