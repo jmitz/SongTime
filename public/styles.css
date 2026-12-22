@@ -550,6 +550,199 @@ body.user-page .song-stage {
   margin-top: 12px;
 }
 
+/* Leader menu (.app-menu-fit, one section open at a time): the drawer does not
+   scroll, so every section heading stays on screen. The open section gets the
+   space left over, and its lists shrink and scroll inside their own boxes so
+   the buttons around them stay visible. */
+.app-menu-fit {
+  overflow: hidden;
+}
+
+.app-menu-fit .app-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-menu-fit .app-menu-body > * {
+  flex: none;
+}
+
+.app-menu-fit .drawer-section {
+  padding-top: 8px;
+}
+
+.app-menu-fit .drawer-section-body {
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.app-menu-fit .song-picker,
+.app-menu-fit .setlist-list {
+  max-height: none;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app-menu-fit .setlist-list {
+  align-content: start;
+}
+
+/* Browsers that let <details> be laid out (::details-content): pass the
+   shrinking down to the list. */
+@supports selector(::details-content) {
+  /* If even the shortest lists don't fit (phone landscape), the section
+     scrolls inside itself rather than running over the headings below. */
+  .app-menu-fit .app-menu-body > .drawer-section[open] {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 4px;
+  }
+
+  .app-menu-fit .drawer-section[open]::details-content {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .app-menu-fit .drawer-section[open] > summary {
+    flex: none;
+  }
+
+  .app-menu-fit .drawer-section-body {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  /* The song field's filter, list and legend are laid out with the rest of
+     the section, so the list can shrink. */
+  .app-menu-fit .live-song-field {
+    display: contents;
+  }
+
+  .app-menu-fit .drawer-section-body > *,
+  .app-menu-fit .live-song-field > * {
+    flex: none;
+  }
+
+  .app-menu-fit .live-song-field > .song-picker,
+  .app-menu-fit .drawer-section-body > .setlist-list {
+    flex: 0 1 auto;
+    min-height: 96px;
+  }
+}
+
+/* Short screens (phone landscape): tighter headings and a shorter list floor. */
+@media (max-height: 500px) {
+  .app-menu-fit .app-menu-body {
+    gap: 6px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-menu-fit .drawer-section {
+    padding-top: 4px;
+  }
+
+  .app-menu-fit .drawer-section > summary {
+    padding: 2px 0;
+  }
+
+  .app-menu-fit .app-menu-toggle {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .app-menu-fit .song-picker,
+  .app-menu-fit .setlist-list,
+  .app-menu-fit .live-song-field > .song-picker,
+  .app-menu-fit .drawer-section-body > .setlist-list {
+    min-height: 72px;
+  }
+}
+
+/* Older browsers: the open section scrolls inside itself instead. */
+@supports not selector(::details-content) {
+  .app-menu-fit .app-menu-body > .drawer-section[open] {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .app-menu-fit .song-picker,
+  .app-menu-fit .setlist-list {
+    max-height: 30vh;
+  }
+}
+
+/* Full screen, Add song and Edit share one row at the top of the leader menu,
+   in equal widths (two equal halves while Edit is hidden for a locked song). */
+.app-menu-quick-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.app-menu-quick-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  justify-content: center;
+  padding: 8px 6px;
+  border: 1px solid rgba(76, 54, 31, 0.12);
+  border-radius: 14px;
+  font-size: 0.9rem;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.app-menu-quick-row > .app-menu-toggle {
+  display: flex;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 14px;
+}
+
+.app-menu-quick-row > .app-menu-toggle input {
+  margin: 0;
+}
+
+/* Very narrow phones: wrap to two lines rather than cut words off. */
+@media (max-width: 380px) {
+  .app-menu-quick-row > *,
+  .app-menu-quick-row > .app-menu-toggle {
+    white-space: normal;
+  }
+}
+
+.app-menu-quick-row > [hidden] {
+  display: none;
+}
+
+/* Song locked sits on its own full-width row under the quick row. */
+.app-menu-lock-toggle {
+  display: flex;
+}
+
+.app-menu-fit .drawer-section-body > .setlist-list:empty {
+  display: none;
+}
+
 /* Lists scroll with the drawer instead of inside their own boxes. */
 .app-menu .user-pick-list,
 .app-menu .song-list {
