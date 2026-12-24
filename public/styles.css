@@ -1492,13 +1492,13 @@ body.user-page .user-content {
   gap: 4px;
 }
 
-.chord-row {
+.chord-picker-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
   gap: 5px;
 }
 
-.chord-row[hidden],
+.chord-picker-row[hidden],
 .chord-other[hidden] {
   display: none;
 }
@@ -1855,7 +1855,7 @@ body.user-page .user-content {
   }
 
   /* Seven chord buttons a row on a phone; still 44px tall for fingers. */
-  .chord-row {
+  .chord-picker-row {
     grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
     gap: 4px;
   }
