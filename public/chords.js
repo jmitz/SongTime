@@ -230,7 +230,53 @@
     });
   }
 
+  // Copy one section's chords onto another section's lyrics, word for word.
+  // Lines are the editor's { lyrics, chords: [{ text, position }] }. Line n
+  // takes the chords of line n; a chord on the 3rd word lands on the 3rd word,
+  // the same number of letters in (kept inside the word). A chord between
+  // words goes on the next word; one after the last word, or on a word the
+  // target line doesn't have, goes at the end of the line. Lines without
+  // words keep the chords' columns. The target's own chords are replaced.
+  function copyChordsByWord(sourceLines, targetLines) {
+    const wordsOf = (text) => [...String(text || "").matchAll(/\S+/g)].map((m) => ({
+      start: m.index,
+      end: m.index + m[0].length,
+    }));
+    let copied = 0;
+    let dropped = 0;
+
+    (sourceLines || []).slice((targetLines || []).length).forEach((line) => {
+      dropped += line?.chords?.length || 0;
+    });
+
+    const lines = (targetLines || []).map((target, lineIndex) => {
+      const lyrics = target?.lyrics || "";
+      const source = sourceLines?.[lineIndex];
+      const sourceWords = wordsOf(source?.lyrics);
+      const targetWords = wordsOf(lyrics);
+      const chords = (source?.chords || []).map((chord, order) => {
+        const position = Math.max(0, Number(chord.position) || 0);
+        let at;
+        if (!sourceWords.length || !targetWords.length) {
+          at = Math.min(position, lyrics.length);
+        } else {
+          let wordIndex = sourceWords.findIndex((word) => position < word.end);
+          let offset = 0;
+          if (wordIndex >= 0) offset = Math.max(0, position - sourceWords[wordIndex].start);
+          const word = wordIndex >= 0 ? targetWords[wordIndex] : null;
+          at = word ? Math.min(word.start + offset, word.end - 1) : lyrics.length;
+        }
+        copied += 1;
+        return { text: chord.text, position: at, order };
+      });
+      return { lyrics, chords };
+    });
+
+    return { lines, copied, dropped };
+  }
+
   return {
+    copyChordsByWord,
     keyShift,
     transposeChord,
     transposeContent,

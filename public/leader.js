@@ -32,6 +32,8 @@ const songKeySelect = document.getElementById("song-key-select");
 const playKeySelect = document.getElementById("play-key-select");
 const editPlayKeySelect = document.getElementById("edit-play-key-select");
 const savePlayKeyButton = document.getElementById("save-play-key-button");
+const copyChordsSourceSelect = document.getElementById("copy-chords-source-select");
+const copyChordsButton = document.getElementById("copy-chords-button");
 const chordRowKey = document.getElementById("chord-row-key");
 const chordRowCommon = document.getElementById("chord-row-common");
 const chordRowChange = document.getElementById("chord-row-change");
@@ -381,6 +383,69 @@ function updatePlayKeyButton() {
     : "Choose a key under Play in first";
   savePlayKeyButton.disabled =
     !playKey || !isEditModeEnabled() || locked || isSaving || isTransposing || hasUnsavedChords();
+}
+
+// A section's chord lines as the editor holds them: the unsaved draft if
+// there is one, otherwise the saved content.
+function getSectionDraftLines(sectionId, song = currentSong) {
+  const draft = draftSections.get(`${song?.id}:${sectionId}`);
+  return draft ? draft.lines : parseChordContent(song?.sections?.[sectionId]?.content);
+}
+
+function sectionType(sectionId) {
+  return /^\d+$/.test(sectionId) ? "V" : String(sectionId).replace(/\d+$/, "").toUpperCase();
+}
+
+// "Chords from": the song's other sections that have chords. Starts on the
+// nearest earlier section of the same kind (Verse 1 when on Verse 2).
+function renderCopySourceSelect() {
+  const enabled = isEditModeEnabled();
+  const currentId = currentSection?.id;
+  const ids = currentSong?.sections
+    ? [...new Set([...(currentSong.sectionOrder || []), ...Object.keys(currentSong.sections)])]
+        .filter((id) => id !== currentId && currentSong.sections[id])
+        .filter((id) => getSectionDraftLines(id).some((line) => line.chords.length))
+    : [];
+  const signature = `${currentSong?.id}:${currentId}:${ids.join(",")}`;
+  if (copyChordsSourceSelect.dataset.for !== signature) {
+    const previous = copyChordsSourceSelect.dataset.for?.split(":").slice(0, 2).join(":") ===
+      `${currentSong?.id}:${currentId}` ? copyChordsSourceSelect.value : "";
+    copyChordsSourceSelect.replaceChildren(
+      ...(ids.length
+        ? ids.map((id) => new Option(formatSectionLabel({ id, ...currentSong.sections[id] }), id))
+        : [new Option("No other chords", "")]),
+    );
+    const order = currentSong?.sectionOrder || [];
+    const here = order.indexOf(currentId);
+    const sameKind = ids.filter((id) => currentId && sectionType(id) === sectionType(currentId));
+    const earlier = sameKind.filter((id) => order.indexOf(id) < here);
+    const preferred = ids.includes(previous) ? previous : earlier.at(-1) || sameKind[0] || ids[0] || "";
+    copyChordsSourceSelect.value = preferred;
+    copyChordsSourceSelect.dataset.for = signature;
+  }
+  const blocked = !enabled || isSaving || isTransposing || isSongLocked() || !currentSection;
+  copyChordsSourceSelect.disabled = blocked || !ids.length;
+  copyChordsButton.disabled = blocked || !copyChordsSourceSelect.value;
+}
+
+// Replace this section's chords with another section's, word for word. The
+// result is an unsaved draft: drag to adjust, Save to keep, Reset to undo.
+function copyChordsFromSection(sourceId) {
+  if (!sourceId || !currentSection || !isEditModeEnabled() || isSongLocked()) return;
+  ensureDraftForCurrentSection();
+  if (!draftSectionLines) return;
+  const { lines, copied, dropped } = window.SongChords.copyChordsByWord(
+    getSectionDraftLines(sourceId),
+    draftSectionLines,
+  );
+  draftSectionLines = lines;
+  setDraftDirty(true);
+  disarmChord();
+  clearSelectedChord();
+  renderSong(currentSong, currentSection);
+  const from = formatSectionLabel({ id: sourceId, ...currentSong.sections[sourceId] });
+  const extra = dropped ? `; ${dropped} had no line here` : "";
+  setEditStatus(`Copied ${copied} chord${copied === 1 ? "" : "s"} from ${from}${extra}. Drag to adjust, Save to keep`);
 }
 
 function sendPlayKey(key) {
@@ -809,6 +874,7 @@ function updateEditControls() {
   resetChordsButton.disabled = !enabled || isSaving || locked || !draftSectionLines;
   songKeySelect.disabled = !enabled || isSaving || isSavingKey || locked;
   updatePlayKeyButton();
+  renderCopySourceSelect();
   renderChordPicker();
 }
 
@@ -2482,6 +2548,10 @@ savePlayKeyButton.addEventListener("click", () => {
 
 deleteChordButton.addEventListener("click", () => {
   deleteSelectedChord();
+});
+
+copyChordsButton.addEventListener("click", () => {
+  copyChordsFromSection(copyChordsSourceSelect.value);
 });
 
 resetChordsButton.addEventListener("click", () => {

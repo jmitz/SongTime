@@ -801,6 +801,19 @@ body.user-page .song-stage {
   padding: 8px 12px;
 }
 
+.chord-copy-row .chord-key {
+  display: flex;
+}
+
+.chord-copy-row .chord-key span {
+  white-space: nowrap;
+}
+
+.chord-copy-row .chord-key select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .app-menu-fit .drawer-section-body > .setlist-list:empty {
   display: none;
 }

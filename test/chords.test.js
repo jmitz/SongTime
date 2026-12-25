@@ -76,3 +76,49 @@ test("a song moves to a new key using its saved or detected key", () => {
   const noChords = { key: null, sectionOrder: ["v"], sections: { v: { content: "words only" } } };
   assert.equal(chords.transposeSong(noChords, "A"), noChords);
 });
+
+test("copyChordsByWord puts chords on the same words of another verse", () => {
+  const line = (content) => {
+    const chords = [];
+    let lyrics = "";
+    let last = 0;
+    for (const m of content.matchAll(/\[([^\]]+)\]/g)) {
+      lyrics += content.slice(last, m.index);
+      chords.push({ text: m[1], position: lyrics.length, order: chords.length });
+      last = m.index + m[0].length;
+    }
+    return { lyrics: lyrics + content.slice(last), chords };
+  };
+  const show = ({ lyrics, chords }) => {
+    let out = lyrics;
+    for (const c of [...chords].sort((a, b) => b.position - a.position || b.order - a.order)) {
+      out = `${out.slice(0, c.position)}[${c.text}]${out.slice(c.position)}`;
+    }
+    return out;
+  };
+
+  const source = [
+    line("The [C]sun comes [G]up, it's a [D]new day [Em]dawning;"),
+    line("[C]It's time to [G]sing Your song a[D]gain [Em]"),
+    line("[G]  [D]"),
+    line("[A]extra line"),
+  ];
+  const target = [
+    line("You're r[F]ich in love, and You're slow to anger."),
+    line("Your name is great"),
+    line("    "),
+  ];
+  const { lines, copied, dropped } = chords.copyChordsByWord(source, target);
+
+  // Same word, same letters in; the target's own chord is gone.
+  assert.equal(show(lines[0]), "You're [C]rich in [G]love, and You're [D]slow to [Em]anger.");
+  // "again" is word 7 at 2 letters in: past the end of a 4-word line; the
+  // chord after the last word also goes to the end.
+  assert.equal(show(lines[1]), "[C]Your name is [G]great[D][Em]");
+  // No words: columns are kept.
+  assert.equal(show(lines[2]), "[G]  [D]  ");
+  assert.equal(copied, 10);
+  assert.equal(dropped, 1);
+  // The target's lyrics never change.
+  assert.deepEqual(lines.map((l) => l.lyrics), target.map((l) => l.lyrics));
+});
