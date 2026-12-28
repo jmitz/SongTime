@@ -237,6 +237,8 @@ function renderChordContent(content) {
 }
 
 function renderSong(song, section) {
+  // Zipper verses built out; the server sends songs built already.
+  song = window.SongZipper.expandSong(song);
   currentSong = song;
   currentSection = section;
   songTitle.textContent = song.title;

@@ -186,6 +186,44 @@ test("a temporary key reaches every screen and resets with the next song", async
   assert.equal(states.at(-1).playKey, null);
 });
 
+test("a zipper song is sung through every fill-in", async (t) => {
+  const { url, wsUrl } = await startServer(t);
+  const login = await fetch(url + "/leader.html", { headers: { authorization } });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const created = await fetch(url + "/api/songs", {
+    method: "POST",
+    headers: { authorization, "content-type": "application/json" },
+    body: JSON.stringify({
+      title: "Zipper test",
+      sections: { V1: "[G]{Holi[C]ness} is what I long for", C: "[D]Take my heart", Z: "Faithfulness\nBrokenness" },
+      sectionOrder: ["V1", "C"],
+    }),
+  });
+  assert.equal(created.ok, true);
+  const { song } = await created.json();
+  // Saved as written: the marked verse and the list.
+  assert.equal(song.sections.Z.content, "Faithfulness\nBrokenness");
+
+  const leader = await connect(t, wsUrl, { headers: { cookie, origin: url } });
+  leader.send(JSON.stringify({ type: "register", role: "leader" }));
+  leader.send(JSON.stringify({ type: "set-song", songId: String(song.id) }));
+  await waitFor(() => leader.messages.some((m) => m.type === "state" && m.payload.currentSongId === song.id));
+  for (let step = 0; step < 8; step += 1) leader.send(JSON.stringify({ type: "next-section" }));
+  await waitFor(() => leader.messages.filter((m) => m.type === "state").at(-1).payload.currentSectionIndex === 5);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const states = leader.messages.filter((m) => m.type === "state" && m.payload.currentSongId === song.id).map((m) => m.payload);
+  const last = states.at(-1);
+  assert.equal(last.currentSectionIndex, 5);
+  assert.deepEqual(last.currentSong.sectionOrder, ["V1", "C", "V1-2", "C", "V1-3", "C"]);
+  const sung = [...new Set(states.map((s) => `${s.currentSection.label}: ${s.currentSection.content}`))];
+  assert.deepEqual(sung, [
+    "Verse 1 · Holiness: [G]Holi[C]ness is what I long for",
+    "Chorus: [D]Take my heart",
+    "Verse 1 · Faithfulness: [G]Fait[C]hfulness is what I long for",
+    "Verse 1 · Brokenness: [G]Brok[C]enness is what I long for",
+  ]);
+});
+
 test("a song is moved to another key for good", async (t) => {
   const { url } = await startServer(t);
   const headers = { authorization, origin: url, "Content-Type": "application/json" };
