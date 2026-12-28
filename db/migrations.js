@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = 4;
+const VERSION = 5;
 const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 const requiredColumns = {
   songs: ["id", "title", "ccli_num", "lyrics_json", "section_order_json", "created_at", "updated_at"],
@@ -92,6 +92,13 @@ function migrateDatabase(db) {
       }
       version = 4;
       db.pragma("user_version = 4");
+    }
+
+    if (version === 4) {
+      // Additive: creates song_speed_log; existing tables are untouched.
+      db.exec(schema);
+      version = 5;
+      db.pragma("user_version = 5");
     }
 
     for (const [table, names] of Object.entries({

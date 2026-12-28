@@ -99,6 +99,27 @@ CREATE TABLE IF NOT EXISTS songbook_songs (
 CREATE INDEX IF NOT EXISTS idx_songbook_songs_song_id
 ON songbook_songs (song_id, songbook_id);
 
+-- Scroll speed of each song as played during a performance, for working out
+-- each song's starting speed. One row per time a song is played with
+-- scrolling: the average speed (lines a minute, weighted by time) and how
+-- long it scrolled. uid keeps rows unique across the Pi and Rainier when
+-- syncing; title and performance_started_at keep a row readable after the
+-- song or the performance log is deleted.
+CREATE TABLE IF NOT EXISTS song_speed_log (
+  id INTEGER PRIMARY KEY,
+  uid TEXT NOT NULL UNIQUE,
+  song_id INTEGER,
+  title TEXT NOT NULL,
+  performance_started_at TEXT,
+  average_speed REAL NOT NULL,
+  scroll_seconds REAL NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_song_speed_log_song_id
+ON song_speed_log (song_id);
+
 INSERT INTO section_types (code, desc) VALUES
   ('V', 'Verse'),
   ('C', 'Chorus'),

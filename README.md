@@ -287,4 +287,5 @@ git config core.hooksPath .githooks
   ```
 
   Re-running with the same name replaces that book's numbers in one transaction; an unknown song ID or repeated number aborts without changes. `documents/songbook-numbers.csv` maps `documents/SongList.pdf` to the song library.
+- `song_speed_log` records each song's scroll speed during a performance, to work out each song's starting speed later. While performing, the server adds up speed × time for the song on screen and writes one row when the song changes, the performance stops or the server shuts down: the average speed in lines a minute (weighted by time) and how long it scrolled. Plays with under 10 seconds of scrolling are skipped. `GET /api/song-speeds` lists each song's plays and overall average. A sync copies the Pi's rows to Rainier (each row has a unique `uid`) and never deletes any.
 - `lib/songbook.js` now holds the parsing and normalization logic so the app and future database seed/import steps share the same source of truth.

@@ -157,3 +157,31 @@ test("a key set on the Pi is copied to Rainier", () => {
   assert.equal(dbs.rainier.prepare("SELECT song_key FROM songs WHERE id = 1").get().song_key, "D");
   assert.equal(report.conflicts.length, 0);
 });
+
+test("song speeds logged on the Pi are added once, following the Pi's new song IDs", () => {
+  const dbs = setup();
+  const addSpeed = (db, uid, songId, speed) =>
+    db.prepare("INSERT INTO song_speed_log (uid, song_id, title, average_speed, scroll_seconds) VALUES (?, ?, ?, ?, 60)")
+      .run(uid, songId, title(db, songId) || `Song ${songId}`, speed);
+  addSpeed(dbs.base, "both", 1, 10);
+  for (const db of [dbs.rainier, dbs.pi]) addSpeed(db, "both", 1, 10);
+  addSpeed(dbs.rainier, "rainier-only", 2, 12);
+  addSpeed(dbs.pi, "pi-only", 2, 14);
+  // A song added on the Pi as 4, while Rainier also added a song 4.
+  dbs.rainier.prepare("INSERT INTO songs (id, title, lyrics_json, section_order_json) VALUES (4, 'Rainier new', '{}', '[]')").run();
+  dbs.pi.prepare("INSERT INTO songs (id, title, lyrics_json, section_order_json) VALUES (4, 'Pi new', '{}', '[]')").run();
+  addSpeed(dbs.pi, "pi-new-song", 4, 16);
+
+  const report = merge(dbs);
+  const rows = dbs.rainier.prepare("SELECT uid, song_id, average_speed FROM song_speed_log ORDER BY uid").all();
+  assert.deepEqual(rows.map((row) => row.uid), ["both", "pi-new-song", "pi-only", "rainier-only"]);
+  const piNewId = dbs.rainier.prepare("SELECT id FROM songs WHERE title = 'Pi new'").get().id;
+  assert.notEqual(piNewId, 4);
+  assert.equal(rows.find((row) => row.uid === "pi-new-song").song_id, piNewId);
+  assert.ok(report.applied.includes("Added 2 song speeds from the Pi"));
+
+  // Syncing again adds nothing.
+  const again = mergeDatabases({ base: dbs.base, pi: dbs.pi, work: dbs.rainier });
+  assert.equal(dbs.rainier.prepare("SELECT COUNT(*) AS n FROM song_speed_log").get().n, 4);
+  assert.ok(!again.applied.some((line) => line.includes("song speed")));
+});
