@@ -11,9 +11,8 @@ const pickSongList = document.getElementById("pick-song-list");
 let socket;
 let currentSong = null;
 let currentSection = null;
-// Lines a minute, as set on the leader page.
-const DEFAULT_SCROLL_SPEED = 10;
-let scrollSpeed = DEFAULT_SCROLL_SPEED;
+// Paused until the leader starts the song.
+let scrollSpeed = 0;
 let lastScrollTimestamp = null;
 let scrollPosition = 0;
 let setList = [];

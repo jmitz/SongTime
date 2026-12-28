@@ -48,7 +48,8 @@ const songStage = document.querySelector(".song-stage");
 let socket;
 // Scroll speeds are in lines a minute: one chord-and-lyric line as shown.
 const DEFAULT_SCROLL_SPEED = 10;
-let scrollSpeed = DEFAULT_SCROLL_SPEED;
+// Paused until Down is pressed (or the server says the song is scrolling).
+let scrollSpeed = 0;
 let lastScrollTimestamp = null;
 let lastScrollBroadcastTimestamp = 0;
 let scrollPosition = 0;
