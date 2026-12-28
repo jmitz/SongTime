@@ -393,7 +393,8 @@ function getSectionDraftLines(sectionId, song = currentSong) {
 }
 
 function sectionType(sectionId) {
-  return /^\d+$/.test(sectionId) ? "V" : String(sectionId).replace(/\d+$/, "").toUpperCase();
+  const id = String(sectionId).replace(/-\d+$/, "");
+  return /^\d+$/.test(id) ? "V" : id.replace(/\d+$/, "").toUpperCase();
 }
 
 // "Chords from": the song's other sections that have chords. Starts on the
@@ -423,7 +424,7 @@ function renderCopySourceSelect() {
     copyChordsSourceSelect.value = preferred;
     copyChordsSourceSelect.dataset.for = signature;
   }
-  const blocked = !enabled || isSaving || isTransposing || isSongLocked() || !currentSection;
+  const blocked = !enabled || isSaving || isTransposing || isSongLocked() || !currentSection || isZipRepeat();
   copyChordsSourceSelect.disabled = blocked || !ids.length;
   copyChordsButton.disabled = blocked || !copyChordsSourceSelect.value;
 }
@@ -431,7 +432,7 @@ function renderCopySourceSelect() {
 // Replace this section's chords with another section's, word for word. The
 // result is an unsaved draft: drag to adjust, Save to keep, Reset to undo.
 function copyChordsFromSection(sourceId) {
-  if (!sourceId || !currentSection || !isEditModeEnabled() || isSongLocked()) return;
+  if (!sourceId || !currentSection || !isEditModeEnabled() || isSongLocked() || isZipRepeat()) return;
   ensureDraftForCurrentSection();
   if (!draftSectionLines) return;
   const { lines, copied, dropped } = window.SongChords.copyChordsByWord(
@@ -473,13 +474,14 @@ async function saveSongInPlayKey() {
     // The server's state update may arrive before or after this reply, so
     // redraw from the saved song here as well.
     playKey = null;
-    currentSong = data.song;
-    clearDraftsForSong(data.song.id);
-    currentSection = getSectionById(data.song, currentSection?.id) || resolveSection(data.song, null, currentSectionIndex);
+    const saved = window.SongZipper.expandSong(data.song);
+    currentSong = saved;
+    clearDraftsForSong(saved.id);
+    currentSection = getSectionById(saved, currentSection?.id) || resolveSection(saved, null, currentSectionIndex);
     resetDraft(currentSection?.content || "");
     disarmChord();
     clearSelectedChord();
-    renderSong(data.song, currentSection);
+    renderSong(saved, currentSection);
     setEditStatus(`Saved in ${key}`);
   } catch (error) {
     setEditStatus(error instanceof TypeError ? "SongTime could not be reached; the song was not changed" : error.message, true);
@@ -833,6 +835,17 @@ function getNextChordOrder(line) {
   return Math.max(...line.chords.map((chord) => chord.order)) + 1;
 }
 
+// A zipper verse after the first time through: built from the marked verse,
+// so its chords are edited there (on the first time through), not here.
+function isZipRepeat(sectionId = currentSection?.id, song = currentSong) {
+  return (song?.zip?.built?.[sectionId]?.round || 1) > 1;
+}
+
+function getZipFirstLabel(sectionId = currentSection?.id, song = currentSong) {
+  const template = song?.zip?.built?.[sectionId]?.template;
+  return template ? formatSectionLabel({ id: template, ...song.sections[template] }) : "";
+}
+
 function isEditModeEnabled() {
   return editModeEnabled;
 }
@@ -867,11 +880,14 @@ function updateEditControls() {
   }
   leaderEditActions.hidden = !enabled;
   closeEditPanelButton.disabled = isSaving;
-  newChordInput.disabled = !enabled || isSaving || locked;
-  insertChordButton.disabled = !enabled || isSaving || locked;
-  deleteChordButton.disabled = !enabled || isSaving || locked || !selectedChord;
+  // Chords on a zipper repeat are not edited; Save still works for changes
+  // made elsewhere in the song.
+  const zipRepeat = isZipRepeat();
+  newChordInput.disabled = !enabled || isSaving || locked || zipRepeat;
+  insertChordButton.disabled = !enabled || isSaving || locked || zipRepeat;
+  deleteChordButton.disabled = !enabled || isSaving || locked || zipRepeat || !selectedChord;
   saveChordsButton.disabled = !enabled || !hasUnsavedChords() || isSaving || locked;
-  resetChordsButton.disabled = !enabled || isSaving || locked || !draftSectionLines;
+  resetChordsButton.disabled = !enabled || isSaving || locked || zipRepeat || !draftSectionLines;
   songKeySelect.disabled = !enabled || isSaving || isSavingKey || locked;
   updatePlayKeyButton();
   renderCopySourceSelect();
@@ -907,6 +923,8 @@ function syncEditPanel() {
 
   if (isSaving) {
     setEditStatus("Saving...");
+  } else if (isZipRepeat()) {
+    setEditStatus(`Zipper verse: edit chords on ${getZipFirstLabel()}`);
   } else if (insertMode) {
     setEditStatus(`Tap the lyrics to place ${armedChord}`);
   } else if (selectedChord) {
@@ -1025,7 +1043,7 @@ function renderAllSections(song) {
 
       const sectionBody = document.createElement("div");
       sectionBody.className = "leader-section-body";
-      sectionBody.append(renderChordContent(part.lines, selected, sectionId, part.startIndex));
+      sectionBody.append(renderChordContent(part.lines, selected && !isZipRepeat(sectionId, song), sectionId, part.startIndex));
       sectionCard.append(sectionBody);
 
       fragment.append(sectionCard);
@@ -1104,6 +1122,8 @@ function renderQueuedLiveSection(section, title, className, partIndex) {
 }
 
 function renderSong(song, section) {
+  // Zipper verses built out; the server sends songs built already.
+  song = window.SongZipper.expandSong(song);
   selectedSongId = song.id;
   currentSong = song;
   currentSection = section;
@@ -1976,7 +1996,7 @@ function getSelectedChordText() {
 // replaces that chord; otherwise it is armed for placing, and tapping the
 // armed chord again puts it down.
 function pickChord(text) {
-  if (!isEditModeEnabled() || isSongLocked() || isSaving) return;
+  if (!isEditModeEnabled() || isSongLocked() || isSaving || isZipRepeat()) return;
   const selected = getSelectedChord();
   if (selected) {
     const previous = selected.text;
@@ -2076,7 +2096,7 @@ function renderChordPicker() {
   renderKeySelect(info);
 
   const target = getSelectedChordText() || armedChord;
-  const disabled = isSaving || isSongLocked();
+  const disabled = isSaving || isSongLocked() || isZipRepeat();
   const inSong = new Set(getSongChordNames());
   const button = (text) => {
     const chordButton = makeChordButton(text, "chord", { pressed: text === armedChord, current: text === target });
@@ -2241,15 +2261,12 @@ async function saveChordChanges() {
   syncEditPanel();
 
   try {
-    const updatedSections = Object.fromEntries(
-      Object.entries(currentSong.sections).map(([sectionId, section]) => [
-        sectionId,
-        {
-          ...section,
-          // Every section with unsaved changes is saved, not only the current one.
-          content: dirtyDrafts.has(sectionId) ? serializeChordContent(dirtyDrafts.get(sectionId)) : section.content,
-        },
-      ]),
+    // Every section with unsaved changes is saved, not only the current one.
+    // On a zipper song, edits go back into the marked verse (first time
+    // through) or become that time through's own chords.
+    const { sections: updatedSections, sectionOrder } = window.SongZipper.sectionsToSave(
+      currentSong,
+      new Map([...dirtyDrafts].map(([sectionId, lines]) => [sectionId, serializeChordContent(lines)])),
     );
 
     const response = await fetch(`/api/songs/${currentSong.id}`, {
@@ -2263,7 +2280,7 @@ async function saveChordChanges() {
         // field would be blanked.
         authors: currentSong.authors || "",
         ccliNum: currentSong.ccliNum || "",
-        sectionOrder: currentSong.sectionOrder,
+        sectionOrder,
         sections: updatedSections,
       }),
     });
@@ -2273,13 +2290,14 @@ async function saveChordChanges() {
       throw new Error(data.error || "Unable to save section.");
     }
 
-    currentSong = data.song;
-    clearDraftsForSong(data.song.id);
-    currentSection = getSectionById(data.song, currentSection?.id) || resolveSection(data.song, null, currentSectionIndex);
+    const saved = window.SongZipper.expandSong(data.song);
+    currentSong = saved;
+    clearDraftsForSong(saved.id);
+    currentSection = getSectionById(saved, currentSection?.id) || resolveSection(saved, null, currentSectionIndex);
     resetDraft(currentSection?.content || "");
     disarmChord();
     clearSelectedChord();
-    renderSong(data.song, currentSection);
+    renderSong(saved, currentSection);
     setEditStatus(dirtyDrafts.size > 1 ? `Saved ${dirtyDrafts.size} sections` : "Saved");
   } catch (error) {
     setEditStatus(error.message, true);
@@ -2313,7 +2331,7 @@ async function setSongLocked(locked) {
       throw new Error(data.error || "Unable to update song lock.");
     }
 
-    currentSong = data.song;
+    currentSong = window.SongZipper.expandSong(data.song);
     songLockedToggle.checked = isSongLocked(currentSong);
     syncSongSelectColor(currentSong.id);
     renderSong(currentSong, currentSection);

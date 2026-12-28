@@ -8,6 +8,7 @@ const { initializeDatabase } = require("./db/sqlite");
 const { createAuth } = require("./lib/auth");
 const { parseMessage } = require("./lib/ws-message");
 const { isValidKey, songKey, transposeSong } = require("./public/chords");
+const { expandSong } = require("./public/zipper");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 const PORT = Number(process.env.PORT || 3000);
@@ -48,7 +49,13 @@ function getCurrentSong() {
   return repository.getSong(state.currentSongId) || repository.songs[0];
 }
 
-function getCurrentSection(song = getCurrentSong()) {
+// The current song as it is sung: zipper verses built out, so section
+// numbers match what every screen shows.
+function getLiveSong() {
+  return expandSong(getCurrentSong());
+}
+
+function getCurrentSection(song = getLiveSong()) {
   const sectionId = song.sectionOrder[state.currentSectionIndex];
   return sectionId
     ? {
@@ -60,7 +67,7 @@ function getCurrentSection(song = getCurrentSong()) {
 }
 
 function serializeState() {
-  const currentSong = getCurrentSong();
+  const currentSong = getLiveSong();
   return {
     currentSongId: currentSong.id,
     currentSectionIndex: state.currentSectionIndex,
@@ -175,7 +182,7 @@ function handleSongMutation(req, res, saveSong) {
     }
 
     if (song.id === state.currentSongId) {
-      const maxIndex = Math.max(0, song.sectionOrder.length - 1);
+      const maxIndex = Math.max(0, expandSong(song).sectionOrder.length - 1);
       state.currentSectionIndex = Math.min(maxIndex, state.currentSectionIndex);
       state.currentSectionPartIndex = 0;
       broadcastState();
@@ -482,7 +489,7 @@ wss.on("connection", (socket, req) => {
     }
 
     if (message.type === "next-section") {
-      const song = getCurrentSong();
+      const song = getLiveSong();
       const maxIndex = Math.max(0, song.sectionOrder.length - 1);
       if (state.currentSectionIndex < maxIndex) {
         state.currentSectionIndex += 1;
