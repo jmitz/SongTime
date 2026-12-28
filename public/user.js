@@ -11,7 +11,8 @@ const pickSongList = document.getElementById("pick-song-list");
 let socket;
 let currentSong = null;
 let currentSection = null;
-const DEFAULT_SCROLL_SPEED = 3;
+// Lines a minute, as set on the leader page.
+const DEFAULT_SCROLL_SPEED = 15;
 let scrollSpeed = DEFAULT_SCROLL_SPEED;
 let lastScrollTimestamp = null;
 let scrollPosition = 0;
@@ -308,8 +309,16 @@ function applyScroll(scrollRatio) {
   songContent.scrollTop = scrollPosition;
 }
 
+// One line as shown: with chords, a chord-and-lyric row (average of the
+// first few); without, one line of text.
 function getScrollLineHeight() {
-  const line = songContent.querySelector(".chord-row, .user-section-body");
+  const rows = [...songContent.querySelectorAll(".chord-row")].slice(0, 20);
+  const heights = rows.map((row) => row.getBoundingClientRect().height).filter((height) => height > 0);
+  if (heights.length) {
+    return heights.reduce((total, height) => total + height, 0) / heights.length;
+  }
+
+  const line = songContent.querySelector(".user-section-body");
   if (!line) {
     return 0;
   }
