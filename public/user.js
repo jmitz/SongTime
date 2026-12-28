@@ -12,7 +12,7 @@ let socket;
 let currentSong = null;
 let currentSection = null;
 // Lines a minute, as set on the leader page.
-const DEFAULT_SCROLL_SPEED = 15;
+const DEFAULT_SCROLL_SPEED = 10;
 let scrollSpeed = DEFAULT_SCROLL_SPEED;
 let lastScrollTimestamp = null;
 let scrollPosition = 0;

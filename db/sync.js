@@ -8,8 +8,8 @@
 // Rules: a change made on only one side is kept; when both sides changed the
 // same row differently, Rainier wins and the Pi's version is reported as a
 // conflict. Songs created on the Pi get new IDs if Rainier used the same ID.
-// Performance history is never deleted by a sync. Songbooks are managed on
-// Rainier only.
+// Performance history and the song speed log are never deleted by a sync.
+// Songbooks are managed on Rainier only.
 
 const SONG_FIELDS = ["title", "authors", "ccli_num", "lyrics_json", "section_order_json", "song_key"];
 const AUDIT_FIELDS = ["audit_type", "initial", "chordPlay", "audit_status", "audit_note"];
@@ -255,6 +255,27 @@ function mergeDatabases({ base, pi, work }) {
     }
     const active = work.prepare("SELECT COUNT(*) AS count FROM performance_events WHERE ended_at IS NULL").get().count;
     if (active > 1) report.warnings.push(`${active} performance events are still open; stop performing on the leader page to close them`);
+
+    // Song speed log: rows are only ever added; the Pi's new rows are copied.
+    const hasSpeedLog = (db) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'song_speed_log'").get());
+    if (hasSpeedLog(pi)) {
+      if (!hasSpeedLog(work)) {
+        report.warnings.push("Rainier's database has no song speed log yet; restart SongTime on Rainier, then sync again to copy the Pi's speeds");
+      } else {
+        const haveUid = work.prepare("SELECT 1 FROM song_speed_log WHERE uid = ?");
+        const insertSpeed = work.prepare(
+          `INSERT INTO song_speed_log (uid, song_id, title, performance_started_at, average_speed, scroll_seconds, recorded_at)
+           VALUES (@uid, @song_id, @title, @performance_started_at, @average_speed, @scroll_seconds, @recorded_at)`,
+        );
+        let added = 0;
+        for (const row of pi.prepare("SELECT * FROM song_speed_log ORDER BY id").all()) {
+          if (haveUid.get(row.uid)) continue;
+          insertSpeed.run({ ...row, song_id: row.song_id == null ? null : mapSongId(row.song_id) });
+          added += 1;
+        }
+        if (added) report.applied.push(`Added ${added} song speed${added === 1 ? "" : "s"} from the Pi`);
+      }
+    }
 
     if (!sameJson(readSongbooks(pi), readSongbooks(base))) {
       report.warnings.push("Songbook numbers changed on the Pi; songbooks are managed on Rainier, so those changes were not copied");

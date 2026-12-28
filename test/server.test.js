@@ -10,11 +10,11 @@ const { parseMessage } = require("../lib/ws-message");
 
 const authorization = `Basic ${Buffer.from("admin:test-password").toString("base64")}`;
 
-async function startServer(t, password = "test-password") {
+async function startServer(t, password = "test-password", extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "songlist-server-test-"));
   const child = spawn(process.execPath, ["server.js"], {
     cwd: path.join(__dirname, ".."),
-    env: { ...process.env, PUBLIC_ORIGIN: "", PORT: "0", SQLITE_PATH: path.join(dir, "test.db"), ADMIN_PASSWORD: password },
+    env: { ...process.env, PUBLIC_ORIGIN: "", PORT: "0", SQLITE_PATH: path.join(dir, "test.db"), ADMIN_PASSWORD: password, ...extraEnv },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -243,4 +243,50 @@ test("a song is moved to another key for good", async (t) => {
     (await fetch(url + `/api/songs/${song.id}/transpose`, { method: "POST", body: JSON.stringify({ key: "C" }), headers: { "Content-Type": "application/json" } })).status,
     401,
   );
+});
+
+test("each song's scroll speed is logged while performing", async (t) => {
+  const { url, wsUrl } = await startServer(t, "test-password", { SPEED_LOG_MIN_SECONDS: "1" });
+  const login = await fetch(url + "/leader.html", { headers: { authorization } });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const leader = await connect(t, wsUrl, { headers: { cookie, origin: url } });
+  leader.send(JSON.stringify({ type: "register", role: "leader" }));
+  await waitFor(() => leader.messages.some((m) => m.type === "state"));
+  const songs = (await (await fetch(url + "/api/songs")).json()).songs;
+  const [first, second, third] = songs;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const send = (message) => leader.send(JSON.stringify(message));
+
+  // Not performing yet: nothing is logged.
+  send({ type: "set-song", songId: String(first.id) });
+  send({ type: "set-scroll-speed", scrollSpeed: 30 });
+  await sleep(1200);
+  send({ type: "set-song", songId: String(second.id) });
+  await sleep(100);
+  assert.deepEqual((await (await fetch(url + "/api/song-speeds")).json()).songSpeeds, []);
+
+  const started = await fetch(url + "/api/performance/start", {
+    method: "POST", headers: { authorization, "content-type": "application/json", origin: url }, body: "{}",
+  });
+  assert.equal(started.ok, true);
+  // 20 lines a minute for 1.2 s, paused, then 10 for 1.2 s: average 15.
+  send({ type: "set-scroll-speed", scrollSpeed: 20 });
+  await sleep(1200);
+  send({ type: "set-scroll-speed", scrollSpeed: 0 });
+  await sleep(600);
+  send({ type: "set-scroll-speed", scrollSpeed: 10 });
+  await sleep(1200);
+  send({ type: "set-song", songId: String(third.id) });
+  // Too short to log.
+  send({ type: "set-scroll-speed", scrollSpeed: 40 });
+  await sleep(300);
+  const stopped = await fetch(url + "/api/performance/stop", { method: "POST", headers: { authorization, origin: url } });
+  assert.equal(stopped.ok, true);
+
+  const { songSpeeds } = await (await fetch(url + "/api/song-speeds")).json();
+  assert.equal(songSpeeds.length, 1);
+  assert.equal(songSpeeds[0].songId, second.id);
+  assert.equal(songSpeeds[0].plays, 1);
+  assert.ok(Math.abs(songSpeeds[0].averageSpeed - 15) <= 1, `average ${songSpeeds[0].averageSpeed}`);
+  assert.ok(songSpeeds[0].scrollSeconds >= 2 && songSpeeds[0].scrollSeconds <= 3, `seconds ${songSpeeds[0].scrollSeconds}`);
 });

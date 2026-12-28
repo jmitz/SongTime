@@ -136,6 +136,19 @@ test("version 2 databases gain songbook tables without changing existing rows", 
   db.close();
 });
 
+test("version 4 databases gain the song speed log without changing existing rows", () => {
+  const db = new Database(":memory:");
+  db.exec(schema.replace(/-- Scroll speed of each song[\s\S]*?ON song_speed_log \(song_id\);\n/, ""));
+  db.pragma("user_version = 4");
+  db.exec("INSERT INTO songs(id,title,lyrics_json,section_order_json) VALUES (1,'Keep me','{}','[]')");
+  assert.equal(db.prepare("PRAGMA table_info(song_speed_log)").all().length, 0);
+  migrateDatabase(db);
+  assert.equal(db.pragma("user_version", { simple: true }), VERSION);
+  assert.equal(db.prepare("SELECT title FROM songs").get().title, "Keep me");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM song_speed_log").get().count, 0);
+  db.close();
+});
+
 test("songbook import maps numbers to songs and replaces a book's entries atomically", () => {
   const { readSongbookCsv, importSongbook } = require("../db/songbooks");
   const db = new Database(":memory:");

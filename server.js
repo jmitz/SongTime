@@ -38,7 +38,7 @@ const state = {
   currentSectionPartIndex: 0,
   scrollRatio: 0,
   // Lines a minute; the leader page uses the same starting speed.
-  scrollSpeed: 15,
+  scrollSpeed: 10,
   // Temporary key the live song is played in (null = as written). Every
   // screen shows the chords in this key; it resets when the song changes.
   playKey: null,
@@ -83,6 +83,43 @@ function serializeState() {
     leaderCount: state.leaderCount,
     userCount: state.userCount,
   };
+}
+
+// Song speed log: while a performance is running, add up speed x time for
+// the song on screen, and log its average when the song changes or the
+// performance stops. Plays that scrolled only briefly are not logged.
+const SPEED_LOG_MIN_SECONDS = Number(process.env.SPEED_LOG_MIN_SECONDS) || 10;
+const speedTracker = { songId: null, speed: 0, since: null, weighted: 0, seconds: 0 };
+
+function isPerforming() {
+  return Boolean(repository.getPerformanceLog()?.active);
+}
+
+// Close the running stretch at the speed it had, then carry on at the
+// current speed.
+function updateSpeedTracker(now = Date.now()) {
+  if (speedTracker.songId === state.currentSongId && speedTracker.since !== null && speedTracker.speed > 0) {
+    const seconds = (now - speedTracker.since) / 1000;
+    speedTracker.weighted += speedTracker.speed * seconds;
+    speedTracker.seconds += seconds;
+  }
+  speedTracker.songId = state.currentSongId;
+  speedTracker.speed = isPerforming() ? state.scrollSpeed : 0;
+  speedTracker.since = now;
+}
+
+function logSongSpeed() {
+  updateSpeedTracker();
+  const { songId, weighted, seconds } = speedTracker;
+  if (songId != null && seconds >= SPEED_LOG_MIN_SECONDS && isPerforming()) {
+    try {
+      repository.recordSongSpeed({ songId, averageSpeed: weighted / seconds, scrollSeconds: seconds });
+    } catch (error) {
+      console.error(`Could not log the song speed: ${error.message}`);
+    }
+  }
+  speedTracker.weighted = 0;
+  speedTracker.seconds = 0;
 }
 
 function recordSongForActivePerformance(songId = state.currentSongId) {
@@ -161,6 +198,11 @@ app.get("/api/performance-log", (_req, res) => {
   res.json({
     performanceLog: repository.getPerformanceLog(),
   });
+});
+
+// Each song's logged speed: plays, and the average over them in lines a minute.
+app.get("/api/song-speeds", (_req, res) => {
+  res.json({ songSpeeds: repository.listSongSpeeds() });
 });
 
 app.get("/api/user-song-picks", (_req, res) => {
@@ -289,6 +331,10 @@ app.put("/api/setlist", (req, res) => {
 app.post("/api/performance/start", (req, res) => {
   try {
     const performanceLog = repository.startPerformanceEvent(req.body?.songId ?? state.currentSongId);
+    // Speeds count from the start of the performance.
+    speedTracker.weighted = 0;
+    speedTracker.seconds = 0;
+    updateSpeedTracker();
     broadcastState();
     res.json({ performanceLog });
   } catch (error) {
@@ -298,7 +344,9 @@ app.post("/api/performance/start", (req, res) => {
 
 app.post("/api/performance/stop", (_req, res) => {
   try {
+    logSongSpeed();
     const performanceLog = repository.stopPerformanceEvent();
+    updateSpeedTracker();
     broadcastState();
     res.json({ performanceLog });
   } catch (error) {
@@ -476,11 +524,15 @@ wss.on("connection", (socket, req) => {
       }
 
       const songChanged = state.currentSongId !== song.id;
+      if (songChanged) {
+        logSongSpeed();
+      }
       state.currentSongId = song.id;
       state.currentSectionIndex = 0;
       state.currentSectionPartIndex = 0;
       state.scrollRatio = 0;
       state.scrollSpeed = 0;
+      updateSpeedTracker();
       if (songChanged) {
         state.playKey = null;
         recordSongForActivePerformance(song.id);
@@ -537,6 +589,7 @@ wss.on("connection", (socket, req) => {
 
     if (message.type === "set-scroll-speed" && typeof message.scrollSpeed === "number") {
       state.scrollSpeed = Math.max(0, Math.min(60, message.scrollSpeed));
+      updateSpeedTracker();
       broadcast({ type: "scroll-speed", payload: { scrollSpeed: state.scrollSpeed } });
     }
   });
@@ -562,6 +615,8 @@ function shutdown(signal) {
 
   isShuttingDown = true;
   console.log(`Received ${signal}; shutting down SongList.`);
+  // A sync or deploy restarts the server mid-performance; keep the song's speed.
+  logSongSpeed();
 
   for (const client of wss.clients) {
     client.close();

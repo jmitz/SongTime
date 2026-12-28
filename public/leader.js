@@ -47,7 +47,7 @@ const songStage = document.querySelector(".song-stage");
 
 let socket;
 // Scroll speeds are in lines a minute: one chord-and-lyric line as shown.
-const DEFAULT_SCROLL_SPEED = 15;
+const DEFAULT_SCROLL_SPEED = 10;
 let scrollSpeed = DEFAULT_SCROLL_SPEED;
 let lastScrollTimestamp = null;
 let lastScrollBroadcastTimestamp = 0;
@@ -1743,6 +1743,18 @@ function goToSongTop() {
   socket.send(JSON.stringify({ type: "set-song", songId: String(currentSong.id) }));
 }
 
+// Right arrow: while scrolling, the same as a Down double tap (jump ahead a
+// few lines, carry on one step faster); when stopped, the next song (which
+// opens at the top, stopped).
+function handleRightKey() {
+  if (scrollSpeed > 0) {
+    sendScrollSpeed(scrollSpeed + SCROLL_SPEED_STEP);
+    startQuickScroll();
+  } else {
+    goToNextSongSelection();
+  }
+}
+
 function isAtSongTop() {
   return currentSectionIndex === 0 && currentSectionPartIndex === 0 && songContent.scrollTop <= 2;
 }
@@ -2791,7 +2803,7 @@ window.addEventListener("keydown", (event) => {
 
   if (event.key === "ArrowRight") {
     event.preventDefault();
-    goToNextSongSelection();
+    handleRightKey();
     return;
   }
 

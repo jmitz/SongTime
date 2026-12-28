@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const Database = require("better-sqlite3");
@@ -375,6 +376,18 @@ function createRepository(db) {
      WHERE id = ?`,
   );
   const deletePerformanceEvent = db.prepare("DELETE FROM performance_events WHERE id = ?");
+  const insertSongSpeed = db.prepare(
+    `INSERT INTO song_speed_log (uid, song_id, title, performance_started_at, average_speed, scroll_seconds)
+     SELECT ?, id, title, ?, ?, ? FROM songs WHERE id = ?`,
+  );
+  const selectSongSpeeds = db.prepare(
+    `SELECT song_id, title, COUNT(*) AS plays,
+            SUM(average_speed * scroll_seconds) / SUM(scroll_seconds) AS average_speed,
+            SUM(scroll_seconds) AS scroll_seconds, MAX(recorded_at) AS last_recorded_at
+     FROM song_speed_log
+     GROUP BY COALESCE(song_id, -id)
+     ORDER BY title COLLATE NOCASE`,
+  );
 
   function refreshSongs() {
     sectionTypes = hydrateSectionTypes(db);
@@ -581,6 +594,35 @@ function createRepository(db) {
     },
     recordPerformanceSong(songId) {
       return recordPerformanceSongTransaction(songId);
+    },
+    // One play of a song during a performance: its average scroll speed in
+    // lines a minute and how many seconds it scrolled.
+    recordSongSpeed({ songId, averageSpeed, scrollSeconds }) {
+      const numericSongId = Number(songId);
+      if (!songsById.has(numericSongId) || !(averageSpeed > 0) || !(scrollSeconds > 0)) {
+        return false;
+      }
+      const event = getActivePerformanceEvent();
+      const result = insertSongSpeed.run(
+        crypto.randomUUID(),
+        event?.started_at ?? null,
+        Math.round(averageSpeed * 10) / 10,
+        Math.round(scrollSeconds * 10) / 10,
+        numericSongId,
+      );
+      return result.changes === 1;
+    },
+    // Per song: plays logged and the average speed over all of them,
+    // weighted by how long each scrolled.
+    listSongSpeeds() {
+      return selectSongSpeeds.all().map((row) => ({
+        songId: row.song_id,
+        title: row.title,
+        plays: row.plays,
+        averageSpeed: Math.round(row.average_speed * 10) / 10,
+        scrollSeconds: Math.round(row.scroll_seconds),
+        lastRecordedAt: row.last_recorded_at,
+      }));
     },
     clearPerformanceLog() {
       return clearPerformanceLogTransaction();
