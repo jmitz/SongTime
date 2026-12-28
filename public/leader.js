@@ -1744,11 +1744,18 @@ function goToSongTop() {
   socket.send(JSON.stringify({ type: "set-song", songId: String(currentSong.id) }));
 }
 
+// Scrolled to the bottom, or a song short enough to fit on screen.
+function isAtSongEnd() {
+  const maxScroll = Math.max(0, songContent.scrollHeight - songContent.clientHeight);
+  return songContent.scrollTop >= maxScroll - 2;
+}
+
 // Right arrow: while scrolling, the same as a Down double tap (jump ahead a
-// few lines, carry on one step faster); when stopped, the next song (which
-// opens at the top, stopped).
+// few lines, carry on one step faster); when stopped, or at the end of the
+// song even though it still shows as scrolling, the next song (which opens
+// at the top, stopped).
 function handleRightKey() {
-  if (scrollSpeed > 0) {
+  if (scrollSpeed > 0 && !isAtSongEnd()) {
     sendScrollSpeed(scrollSpeed + SCROLL_SPEED_STEP);
     startQuickScroll();
   } else {
