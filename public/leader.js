@@ -99,6 +99,8 @@ let downKeyPress = null;
 let lastDownTap = null;
 let quickScroll = null;
 let quickScrollEndedAt = 0;
+// Left arrow: stop; when stopped, back to the top of the song; when stopped
+// at the top, the previous song.
 let swipeState = null;
 
 const SIGN_IN_EXPIRED = "Your sign-in has expired. Reload the page to sign in again.";
@@ -1731,6 +1733,30 @@ function handleDownKeyUp() {
   }
 }
 
+// Back to the first section and the top, stopped. Sending the same song
+// again does this on every screen; the key and the CCLI log are kept.
+function goToSongTop() {
+  if (!currentSong || socket?.readyState !== WebSocket.OPEN) {
+    return;
+  }
+  quickScroll = null;
+  socket.send(JSON.stringify({ type: "set-song", songId: String(currentSong.id) }));
+}
+
+function isAtSongTop() {
+  return currentSectionIndex === 0 && currentSectionPartIndex === 0 && songContent.scrollTop <= 2;
+}
+
+function handleLeftKey() {
+  if (scrollSpeed > 0) {
+    stopScrolling();
+  } else if (isAtSongTop()) {
+    goToPreviousSongSelection();
+  } else {
+    goToSongTop();
+  }
+}
+
 function cancelDownKey() {
   clearTimeout(downKeyPress?.timer);
   downKeyPress = null;
@@ -2771,7 +2797,7 @@ window.addEventListener("keydown", (event) => {
 
   if (event.key === "ArrowLeft") {
     event.preventDefault();
-    goToPreviousSongSelection();
+    handleLeftKey();
     return;
   }
 
