@@ -108,6 +108,81 @@ npm install
 npm start
 ```
 
+## Editing Songs
+
+Songs are edited in two places: the song editor (`editor.html`) for words, sections and song details, and the leader page for chords.
+
+### Song editor
+
+Open the editor from the home page, or from Pages in the leader menu. Pick a song in the editor's menu, or use **Add new song**.
+
+- **Title**, **Author**, **CCLI Number**: shown on the leader and user pages and in the CCLI log.
+- **Key**: the song's written key. **Auto** uses the key detected from the chords.
+- **Initial edit completed**: marks songs that have been checked. Generated set lists and audience picks use only songs that are checked and locked (see **Song locked** below).
+- **Sections**: each section has an ID and its content. Chords go inside square brackets just before the syllable they fall on:
+
+  ```text
+  [G]Amazing [G7]grace, how [C]sweet the [G]sound
+  ```
+
+  Section IDs: a number (`1`, `2`) or `V1` is a verse, `C` a chorus, `B` a bridge, `E` an ending. `C1`, `C2` and so on are allowed. `Z` is the fill-in list of a zipper song (below).
+- **Section Order**: the section IDs in the order they are sung, separated by commas, for example `1, C, 2, C, B, C`. A section can be listed more than once.
+- **Import**: paste or load an Ultimate Guitar export to fill in the sections. The title, author and CCLI number are kept as they are.
+
+Press **Save song** to save. Changes show on every screen straight away.
+
+### Chords on the leader page
+
+Open the menu and press **Edit**. The chord panel opens over the song and can be dragged out of the way. It edits the current section; move to another section to edit that one. Changes to several sections are kept until you save.
+
+- **Place a chord**: press a chord button, then tap the lyrics where it goes. The buttons show the chords in the song's key and the chords the song already uses (marked with a dot). **7**, **maj7**, **sus**, **2**, **m** and **/** change the chord picked; **…** opens a box for any other chord.
+- **Move a chord**: drag it along the line.
+- **Change a chord**: tap it in the song, then press the new chord.
+- **Delete** removes the chord tapped. **Reset** puts the section back as last saved. **Save** saves every changed section.
+- **Key** sets the song's written key. It is saved when chosen.
+- **Chords from ... Copy in**: puts another section's chords onto this section's words. Each chord lands on the same word of the same line. The copy is not saved until **Save**, so drag any that need fixing first, or **Reset** to undo.
+- **Song locked** (in the menu) marks the chords as ready to play and stops chord editing for that song.
+
+### Changing key
+
+- **For the current song only**: choose a key from **Key** in the leader menu (or **Play in** in the chord panel). Every screen shows the chords in that key. It goes back to the written key when the song changes.
+- **For good**: choose the key under **Play in**, then press **Save in key**. Every chord in the song is rewritten and the new key is saved. Save other chord changes first.
+
+### Zipper songs
+
+A zipper song repeats one verse with a word or phrase swapped in each time ("Holiness", then "Faithfulness", then "Righteousness"). It is written once with the changing part marked, plus a list of the other fill-ins:
+
+- In the verse, put braces around the part that changes, written the way it is sung the first time. Chords stay inside the braces:
+
+  ```text
+  [G]{Holi[C]ness}, {Holi[D]ness} is what I [C]long for
+  ```
+
+- Add a `Z` section with the other fill-ins, one per line:
+
+  ```text
+  Faithfulness
+  Righteousness
+  Brokenness
+  ```
+
+- If two different parts change, number them `{1:...}` and `{2:...}` and give both on each `Z` line, split by `|`:
+
+  ```text
+  Ain't no {1:rock} gonna {2:cry} in [Am]my place
+  ```
+
+  ```text
+  tree | stand
+  bird | sing
+  ```
+
+- **Section order**: list the marked verse once, for example `V1, C`. The order from that verse on is sung once for each fill-in: V1, C, V1 (Faithfulness), C, and so on. Closing `E` sections stay at the end. To control the order yourself, list the marked verse as often as it is sung; each appearance takes the next fill-in. Do not list `Z` in the order.
+
+The leader and user pages show each built verse as its own section, labelled with its fill-in, such as "Verse 1 · Faithfulness". Chords inside the braces move onto each fill-in's words.
+
+Chords are edited on the first time through only. Saving puts the braces back, and every later verse follows. Later verses can't be edited on the leader page. To give one its own chords, add it in the song editor as a section named after the verse and the time it is sung, such as `V1-3` for the third time through; that section is then used as written. Holiness, His Banner Over Me is Love and Ain't No Rock are written this way.
+
 ## Local Python Editor
 
 You can edit the same SQLite song library with the standalone Python editor:

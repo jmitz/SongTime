@@ -12,6 +12,24 @@
 
 [] Generate a random song picker.
 
+[] Convert more songs to zipper songs (see "Zipper songs" in the README). Checked 2026-12-27; nothing converted yet.
+  - First teach the zipper to match capitals to where a fill-in falls (capital at the start of a line, lower case elsewhere). Fill-ins are used exactly as written now, so "Love Him, love Him" would become "Serve Him, Serve Him" and Come Go With Me's last line would start "praying".
+  - Good candidates:
+    - Father, I Adore You (3): Father / Jesus / Spirit. 3 verses become V1 + Z.
+    - Glorify Thy Name (116): Father / Jesus / Spirit. 3 verses become V1 + Z.
+    - All That I Need (44): "My only hope" / "My only peace" / "My only joy" / "All that I need". 4 verses become 1 + Z.
+    - Jesus in the Morning (10): Jesus / Love Him / Serve Him / Praise Him. 4 verses become V1 + Z. Needs the capitals fix.
+    - Come Go With Me To That Land (93): singing / praying / laughter, built from V2; V1 stays. Needs the capitals fix.
+    - Gonna Put All my Cares Aside (154): cares / doubt / sins. V4 is different and stays; order V1, C, V1, C, V1, C, V4, C.
+    - Down by the Riverside (23): burden / sword and shield. More verses can be added as Z lines.
+  - Possible, less worth it:
+    - Blind Man (17): choruses C1-C3, way / truth / life. C2 adds "And" to its last line, so it needs a second part. C4 and C5 stay.
+    - Old Time Religion (97): V2 changes three phrases (Paul and Silas becomes our fathers / our mothers / our parents). Saves one verse.
+  - Leave as they are:
+    - For Who He Really Is (143): she / he / they, but the verbs change with them (sees/see, needs/need) and Can/Will is not consistent.
+    - Come Away (19), Did You Feel The Mountains Tremble (126) and Forever Faithful (157): the similar sections have different words.
+  - Back up the database before converting, then sync the Pi.
+
 ## Known Issues
 
 [] songtime.local is unreliable from Android tablets. Saves failed with "Failed to fetch" while the page itself still worked; the Pi's address (http://192.168.0.111:3000) works and is faster.
@@ -44,6 +62,12 @@
 [] Make audience suggestions count toward song popularity (ties in with the popularity item above).
 
 ## Completed
+
+[X] Zipper songs: one marked verse plus a Z list of fill-ins is sung as every verse (v0.6.0). Converted Holiness, His Banner Over Me is Love and Ain't No Rock.
+
+[X] Copy one section's chords onto another in the leader editor ("Chords from ... Copy in", v0.5.0).
+
+[X] Change a song's key for the current song only (Key in the leader menu, or "Play in" in the editor) or for good ("Save in key", v0.4.0).
 
 [X] Chord picker in the leader's chord toolbar: the song's key (detected from its chords, or saved with the song) with buttons for the chords in the song, the key's six main chords and its common extras, plus 7 / maj7 / sus / 2 / m / bass-note changes and a box for other chords. Pick a chord, then tap the lyrics to place it or tap a chord to replace it. The song editor has a Key menu too.
 
