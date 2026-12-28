@@ -37,7 +37,8 @@ const state = {
   currentSectionIndex: 0,
   currentSectionPartIndex: 0,
   scrollRatio: 0,
-  scrollSpeed: 3,
+  // Lines a minute; the leader page uses the same starting speed.
+  scrollSpeed: 15,
   // Temporary key the live song is played in (null = as written). Every
   // screen shows the chords in this key; it resets when the song changes.
   playKey: null,

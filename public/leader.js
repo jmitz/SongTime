@@ -46,7 +46,8 @@ const resetChordsButton = document.getElementById("reset-chords-button");
 const songStage = document.querySelector(".song-stage");
 
 let socket;
-const DEFAULT_SCROLL_SPEED = 3;
+// Scroll speeds are in lines a minute: one chord-and-lyric line as shown.
+const DEFAULT_SCROLL_SPEED = 15;
 let scrollSpeed = DEFAULT_SCROLL_SPEED;
 let lastScrollTimestamp = null;
 let lastScrollBroadcastTimestamp = 0;
@@ -84,8 +85,20 @@ let suppressSetlistClickSongId = null;
 const MAX_LEADER_SECTION_LINES = 6;
 const MIN_SWIPE_DISTANCE = 48;
 const MAX_SWIPE_OFF_AXIS = 42;
-const SCROLL_SPEED_STEP = 1;
+const SCROLL_SPEED_STEP = 2;
 const MAX_SCROLL_SPEED = 60;
+// Down arrow: tap to start (or go faster), hold to stop, double tap to jump
+// ahead a few lines and carry on one step faster.
+const DOWN_HOLD_MS = 500;
+const DOUBLE_TAP_MS = 350;
+const QUICK_SCROLL_LINES = 4;
+const QUICK_SCROLL_MS = 600;
+// Speed to start again at after a stop: the last speed used on this song.
+let resumeScrollSpeed = DEFAULT_SCROLL_SPEED;
+let downKeyPress = null;
+let lastDownTap = null;
+let quickScroll = null;
+let quickScrollEndedAt = 0;
 let swipeState = null;
 
 const SIGN_IN_EXPIRED = "Your sign-in has expired. Reload the page to sign in again.";
@@ -1590,6 +1603,11 @@ function applyState(state) {
   }
 
   const songChanged = currentSong?.id !== state.currentSong.id;
+  if (songChanged) {
+    // A new song starts paused; Down starts it at the normal slow rate.
+    resumeScrollSpeed = DEFAULT_SCROLL_SPEED;
+    quickScroll = null;
+  }
   currentSectionIndex = state.currentSectionIndex;
   currentSectionPartIndex = Number.isInteger(state.currentSectionPartIndex) ? state.currentSectionPartIndex : 0;
   setScrollSpeed(state.scrollSpeed);
@@ -1618,6 +1636,9 @@ function setScrollSpeed(nextSpeed) {
   }
 
   scrollSpeed = Math.round(Math.max(0, Math.min(MAX_SCROLL_SPEED, nextSpeed)) * 10) / 10;
+  if (scrollSpeed > 0) {
+    resumeScrollSpeed = scrollSpeed;
+  }
   const unit = scrollSpeed === 1 ? "line" : "lines";
   scrollSpeedValue.textContent = `Scroll: ${scrollSpeed.toFixed(1)} ${unit}/min`;
 }
@@ -1629,32 +1650,127 @@ function applyScroll(scrollRatio) {
 }
 
 function sendScrollSpeed(nextSpeed) {
-  // A newly selected song intentionally starts paused. One Down press resumes
-  // at the normal slow rate.
-  const nextActiveSpeed = scrollSpeed === 0 && nextSpeed > 0 ? DEFAULT_SCROLL_SPEED : nextSpeed;
+  // Starting from a stop picks up the song's last speed (the normal slow rate
+  // on a new song) rather than one step.
+  const nextActiveSpeed = scrollSpeed === 0 && nextSpeed > 0 ? resumeScrollSpeed : nextSpeed;
   setScrollSpeed(nextActiveSpeed);
   if (socket?.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: "set-scroll-speed", scrollSpeed }));
   }
 }
 
+function sendScrollPosition() {
+  const maxScroll = Math.max(0, songContent.scrollHeight - songContent.clientHeight);
+  if (maxScroll > 0 && socket?.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ type: "scroll", scrollRatio: songContent.scrollTop / maxScroll }));
+  }
+}
+
+// Start from wherever the song is on screen now, even if it was moved by hand.
+function startScrollingHere() {
+  scrollPosition = songContent.scrollTop;
+  // Speed first: the server ignores positions while the song is paused.
+  sendScrollSpeed(resumeScrollSpeed);
+  sendScrollPosition();
+}
+
+function stopScrolling() {
+  quickScroll = null;
+  sendScrollSpeed(0);
+}
+
+// Jump a few lines ahead quickly; the normal scroll carries on afterwards.
+function startQuickScroll() {
+  const maxScroll = Math.max(0, songContent.scrollHeight - songContent.clientHeight);
+  const from = songContent.scrollTop;
+  const to = Math.min(maxScroll, from + getScrollLineHeight() * QUICK_SCROLL_LINES);
+  if (to > from) {
+    quickScroll = { from, to, start: null };
+  }
+}
+
+function handleDownKeyDown() {
+  clearTimeout(downKeyPress?.timer);
+  const press = { wasScrolling: scrollSpeed > 0, held: false, timer: null };
+  press.timer = window.setTimeout(() => {
+    press.held = true;
+    if (scrollSpeed > 0) {
+      stopScrolling();
+    }
+  }, DOWN_HOLD_MS);
+  downKeyPress = press;
+}
+
+function handleDownKeyUp() {
+  const press = downKeyPress;
+  downKeyPress = null;
+  if (!press) {
+    return;
+  }
+  clearTimeout(press.timer);
+  if (press.held) {
+    lastDownTap = null;
+    return;
+  }
+
+  const now = performance.now();
+  const doubleTap =
+    lastDownTap && lastDownTap.wasScrolling && now - lastDownTap.at <= DOUBLE_TAP_MS && scrollSpeed > 0;
+  if (doubleTap) {
+    // The first tap already went one step faster.
+    lastDownTap = null;
+    startQuickScroll();
+    return;
+  }
+
+  lastDownTap = { at: now, wasScrolling: press.wasScrolling };
+  if (press.wasScrolling) {
+    sendScrollSpeed(scrollSpeed + SCROLL_SPEED_STEP);
+  } else {
+    startScrollingHere();
+  }
+}
+
+function cancelDownKey() {
+  clearTimeout(downKeyPress?.timer);
+  downKeyPress = null;
+  lastDownTap = null;
+}
+
+// One chord-and-lyric line as shown: the average height of the song's first
+// lines, so a short line without chords does not throw it off.
 function getScrollLineHeight() {
-  const line = songContent.querySelector(".leader-chord-row, .chord-row, .leader-live-section-body");
-  if (!line) {
-    return 0;
+  const rows = [...songContent.querySelectorAll(".leader-chord-row")].slice(0, 20);
+  const heights = rows.map((row) => row.getBoundingClientRect().height).filter((height) => height > 0);
+  if (heights.length) {
+    return heights.reduce((total, height) => total + height, 0) / heights.length;
   }
-
-  const measuredHeight = line.getBoundingClientRect().height;
-  if (measuredHeight > 0) {
-    return measuredHeight;
-  }
-
-  const styles = window.getComputedStyle(line);
-  const lineHeight = Number.parseFloat(styles.lineHeight);
-  return Number.isFinite(lineHeight) ? lineHeight : Number.parseFloat(styles.fontSize) * 1.8;
+  const lineHeight = Number.parseFloat(window.getComputedStyle(songContent).lineHeight);
+  return Number.isFinite(lineHeight) ? lineHeight * 2 : 48;
 }
 
 function animateSongScroll(timestamp) {
+  if (quickScroll && !isEditModeEnabled()) {
+    if (quickScroll.start === null) {
+      quickScroll.start = timestamp;
+    }
+    const progress = Math.min(1, (timestamp - quickScroll.start) / QUICK_SCROLL_MS);
+    const eased = 1 - (1 - progress) ** 3;
+    scrollPosition = quickScroll.from + (quickScroll.to - quickScroll.from) * eased;
+    songContent.scrollTop = scrollPosition;
+    if (progress === 1 || timestamp - lastScrollBroadcastTimestamp >= 100) {
+      lastScrollBroadcastTimestamp = timestamp;
+      sendScrollPosition();
+    }
+    if (progress === 1) {
+      quickScroll = null;
+      quickScrollEndedAt = timestamp;
+    }
+    lastScrollTimestamp = timestamp;
+    window.requestAnimationFrame(animateSongScroll);
+    return;
+  }
+
   if (lastScrollTimestamp !== null && !isEditModeEnabled() && scrollSpeed > 0) {
     const elapsedSeconds = Math.min((timestamp - lastScrollTimestamp) / 1000, 0.25);
     const maxScroll = Math.max(0, songContent.scrollHeight - songContent.clientHeight);
@@ -1692,7 +1808,10 @@ function connect() {
     }
 
     if (message.type === "scroll") {
-      if (!isEditModeEnabled() && scrollSpeed > 0) {
+      // Positions this page sent during a quick jump come back late; they
+      // would pull the song back.
+      const jumping = quickScroll || performance.now() - quickScrollEndedAt < 500;
+      if (!isEditModeEnabled() && scrollSpeed > 0 && !jumping) {
         applyScroll(message.payload.scrollRatio);
       }
     }
@@ -2664,9 +2783,23 @@ window.addEventListener("keydown", (event) => {
 
   if (event.key === "ArrowDown") {
     event.preventDefault();
-    sendScrollSpeed(scrollSpeed + SCROLL_SPEED_STEP);
+    handleDownKeyDown();
   }
 });
+
+window.addEventListener("keyup", (event) => {
+  if (event.key !== "ArrowDown") {
+    return;
+  }
+  if (isEditModeEnabled() || window.appMenu?.isOpen()) {
+    cancelDownKey();
+    return;
+  }
+  handleDownKeyUp();
+});
+
+// A key let go while the page was in the background never sends keyup.
+window.addEventListener("blur", cancelDownKey);
 
 if (songStage) {
   songStage.addEventListener("touchstart", handleSongStageTouchStart, { passive: true });
