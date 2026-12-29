@@ -1,6 +1,6 @@
 {
   "name": "songlist-realtime-app",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "description": "Dockerized realtime songlist app with leader and user views",
   "main": "server.js",
