@@ -126,6 +126,31 @@
           </div>
         </details>
 
+        <!-- The Pi's Wi-Fi (wifi-settings.js). Shown only on the Pi, where the
+             server runs with SONGTIME_WIFI=on. -->
+        <details id="wifi-section" class="drawer-section wifi-section" data-section="wifi" hidden>
+          <summary>Wi-Fi</summary>
+          <div class="drawer-section-body">
+            <p id="wifi-current" class="wifi-current">Loading...</p>
+            <label class="toggle app-menu-toggle wifi-hotspot-toggle">
+              <input id="wifi-hotspot-toggle" type="checkbox" />
+              <span>Hotspot mode</span>
+            </label>
+            <p class="wifi-hint">Runs the songtime hotspot even when a saved network is in range, also after a restart.</p>
+            <p id="wifi-message" class="wifi-message" role="status" hidden></p>
+            <div class="wifi-list-head">
+              <span>Networks</span>
+              <button id="wifi-scan-button" class="button button-ghost wifi-scan-button" type="button">Scan</button>
+            </div>
+            <div id="wifi-network-list" class="wifi-network-list" aria-live="polite"></div>
+            <form id="wifi-join-form" class="wifi-join-form" autocomplete="off">
+              <input id="wifi-join-ssid" type="text" placeholder="Network name" aria-label="Network name" maxlength="32" spellcheck="false" autocapitalize="off" />
+              <input id="wifi-join-password" type="password" placeholder="Password (blank for an open network)" aria-label="Wi-Fi password" maxlength="63" autocomplete="new-password" />
+              <button id="wifi-join-button" class="button" type="submit">Join</button>
+            </form>
+          </div>
+        </details>
+
         <details class="drawer-section" data-section="pages">
           <summary>Pages</summary>
           <nav class="drawer-section-body app-menu-section" aria-label="Pages">
@@ -219,5 +244,6 @@
     <script src="/zipper.js" defer></script>
     <script src="/leader.js" defer></script>
     <script src="/leader-fullscreen.js" defer></script>
+    <script src="/wifi-settings.js" defer></script>
   </body>
 </html>

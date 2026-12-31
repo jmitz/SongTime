@@ -7,6 +7,7 @@ const { WebSocketServer } = require("ws");
 const { initializeDatabase } = require("./db/sqlite");
 const { createAuth } = require("./lib/auth");
 const { parseMessage } = require("./lib/ws-message");
+const { createWifi } = require("./lib/wifi");
 const { isValidKey, songKey, transposeSong } = require("./public/chords");
 const { expandSong } = require("./public/zipper");
 
@@ -18,6 +19,7 @@ const { db, dbPath, repository } = initializeDatabase();
 
 const app = express();
 const auth = createAuth();
+const wifi = createWifi();
 app.use((req, res, next) => {
   const adminPage = /^\/(leader|editor)\.html$/i.test(req.path);
   const mutation = /^\/api\//i.test(req.path) && !["GET", "HEAD", "OPTIONS"].includes(req.method);
@@ -420,6 +422,60 @@ app.get("/api/system-info", async (_req, res) => {
     ipAddress,
     port: PUBLIC_PORT,
   });
+});
+
+// Wi-Fi settings for the Pi (leader menu). Admin only, reads included:
+// they list the networks the Pi knows. Off unless SONGTIME_WIFI=on.
+function sendWifiError(res, error) {
+  res.status(400).json({ error: error.message });
+}
+
+app.get("/api/wifi", auth.requireAdmin, async (_req, res) => {
+  try {
+    res.json(await wifi.status());
+  } catch (error) {
+    sendWifiError(res, error);
+  }
+});
+
+app.post("/api/wifi/scan", async (_req, res) => {
+  try {
+    res.json(await wifi.status({ rescan: true }));
+  } catch (error) {
+    sendWifiError(res, error);
+  }
+});
+
+app.post("/api/wifi/join", async (req, res) => {
+  try {
+    res.json(await wifi.join({ ssid: req.body?.ssid, password: req.body?.password }));
+  } catch (error) {
+    sendWifiError(res, error);
+  }
+});
+
+app.post("/api/wifi/switch", async (req, res) => {
+  try {
+    res.json(await wifi.switchTo(req.body?.name));
+  } catch (error) {
+    sendWifiError(res, error);
+  }
+});
+
+app.post("/api/wifi/forget", async (req, res) => {
+  try {
+    res.json(await wifi.forget(req.body?.name));
+  } catch (error) {
+    sendWifiError(res, error);
+  }
+});
+
+app.post("/api/wifi/hotspot-mode", async (req, res) => {
+  try {
+    res.json(await wifi.setHotspotMode(req.body?.on === true));
+  } catch (error) {
+    sendWifiError(res, error);
+  }
 });
 
 app.post("/api/shutdown", (_req, res) => {

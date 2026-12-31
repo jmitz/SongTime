@@ -129,6 +129,27 @@ test("WebSocket malformed input survives and leader control requires authenticat
   assert.equal((await fetch(url + "/health")).status, 200);
 });
 
+test("Wi-Fi settings need the admin login and stay off unless enabled", async (t) => {
+  // SONGTIME_WIFI is not "on", so nothing here can touch this machine's Wi-Fi.
+  const { url } = await startServer(t, "test-password", { SONGTIME_WIFI: "" });
+  for (const [method, route] of [
+    ["GET", "/api/wifi"], ["POST", "/api/wifi/scan"], ["POST", "/api/wifi/join"],
+    ["POST", "/api/wifi/switch"], ["POST", "/api/wifi/forget"], ["POST", "/api/wifi/hotspot-mode"],
+  ]) {
+    assert.equal((await fetch(url + route, { method })).status, 401, `${method} ${route}`);
+  }
+  const status = await fetch(url + "/api/wifi", { headers: { authorization } });
+  assert.equal(status.status, 200);
+  assert.deepEqual(await status.json(), { available: false });
+  const join = await fetch(url + "/api/wifi/join", {
+    method: "POST",
+    headers: { authorization, origin: url, "Content-Type": "application/json" },
+    body: JSON.stringify({ ssid: "Somewhere", password: "password1" }),
+  });
+  assert.equal(join.status, 400);
+  assert.match((await join.json()).error, /only available on the SongTime Pi/);
+});
+
 test("missing administrator configuration fails closed", async (t) => {
   const { url } = await startServer(t, "");
   assert.equal((await fetch(url + "/leader.html")).status, 503);

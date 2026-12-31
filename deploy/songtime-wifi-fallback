@@ -1,0 +1,63 @@
+#!/bin/sh
+# Installed by SongTime scripts/pi-network.sh and scripts/pi-wifi-admin.sh
+# (source: deploy/songtime-wifi-fallback); run by songtime-wifi-fallback.timer.
+# No Wi-Fi connection: start the hotspot. Hotspot up but nobody on it: look
+# for a known network and go back to it, else restart the hotspot.
+# Hotspot mode (set from the leader page: the hotspot profile autoconnects):
+# keep the hotspot even with a known network in range.
+HOTSPOT="SongTime hotspot"
+IFACE=wlan0
+
+state=$(nmcli -g GENERAL.STATE device show "$IFACE" 2>/dev/null | cut -d' ' -f1)
+active=$(nmcli -g GENERAL.CONNECTION device show "$IFACE" 2>/dev/null)
+
+# Saved home networks, most preferred first, that are in range now.
+known_in_range() {
+  visible=$(nmcli -t -f SSID device wifi list ifname "$IFACE" --rescan no 2>/dev/null)
+  nmcli -t -f NAME,TYPE,AUTOCONNECT-PRIORITY connection show 2>/dev/null \
+    | awk -F: '$2=="802-11-wireless" { print $3 ":" $1 }' | sort -t: -k1,1 -nr | cut -d: -f2- \
+    | while IFS= read -r name; do
+        [ "$name" = "$HOTSPOT" ] && continue
+        ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null)
+        printf '%s\n' "$visible" | grep -Fxq -- "$ssid" && printf '%s\n' "$name"
+      done
+}
+
+hotspot_mode=$(nmcli -g connection.autoconnect connection show "$HOTSPOT" 2>/dev/null)
+
+if [ "$hotspot_mode" = "yes" ]; then
+  [ "$active" = "$HOTSPOT" ] && exit 0
+  # Hotspot mode, but the Pi is on another network or none (the hotspot
+  # failed to start at boot, say): try the hotspot again, and if it still
+  # won't start, go back to the network it was on.
+  echo "Hotspot mode; starting the hotspot"
+  nmcli -w 20 connection up "$HOTSPOT" >/dev/null 2>&1 && exit 0
+  echo "The hotspot didn't start"
+  [ -n "$active" ] && nmcli -w 30 connection up "$active" >/dev/null 2>&1
+  exit 0
+fi
+
+if [ "$active" = "$HOTSPOT" ]; then
+  # A phone on the hotspot shows up as a neighbour; never cut it off.
+  if ip neigh show dev "$IFACE" | grep -qv FAILED; then exit 0; fi
+  nmcli connection down "$HOTSPOT" >/dev/null 2>&1
+  sleep 3
+  nmcli device wifi rescan ifname "$IFACE" >/dev/null 2>&1
+  sleep 8
+  candidates=$(known_in_range)
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if nmcli -w 30 connection up "$name" >/dev/null 2>&1; then
+      echo "Back on $name"
+      exit 0
+    fi
+  done <<LIST
+$candidates
+LIST
+  echo "No known network in range; restarting the hotspot"
+  nmcli -w 20 connection up "$HOTSPOT" >/dev/null 2>&1
+elif [ -z "$state" ] || [ "$state" -lt 40 ]; then
+  # 30 = disconnected, 20 = unavailable; 40-90 = connecting, 100 = connected.
+  echo "No Wi-Fi connection; starting the hotspot"
+  nmcli -w 20 connection up "$HOTSPOT"
+fi
