@@ -12,6 +12,10 @@
 
 [] Generate a random song picker.
 
+[] Give each song its own starting scroll speed, based on the speeds recorded in the song speed log (song_speed_log, v0.6.2). Every song starts at 10 lines/min until then.
+
+[] Get a travel router (for example a GL.iNet) for venues. Phones join the router and the Pi joins it as an ordinary Wi-Fi client (`sudo nmcli dev wifi connect "NAME" password "..."`), which gives much better range than the Pi's own hotspot. Use its 2.4 GHz network for the Pi, and give the Pi a fixed address in the router.
+
 [] Convert more songs to zipper songs (see "Zipper songs" in the README). Checked 2026-12-27; nothing converted yet.
   - First teach the zipper to match capitals to where a fill-in falls (capital at the start of a line, lower case elsewhere). Fill-ins are used exactly as written now, so "Love Him, love Him" would become "Serve Him, Serve Him" and Come Go With Me's last line would start "praying".
   - Good candidates:
@@ -39,9 +43,11 @@
 
 [] Error messages are still raw in places. "Failed to fetch" means SongTime could not be reached; only the song lock explains this in plain words. Use the same wording for chord saves, set list changes, the CCLI log and the editor.
 
-[] Edits made on the Pi stay there until a sync. As of 2026-12-20 the Pi has edits Rainier lacks (More Precious Than Silver, My Father's World). Run `node scripts/sync-pi.js` from Rainier after using the Pi.
+[] Edits made on the Pi stay there until a sync. Run `node scripts/sync-pi.js` from Rainier after using the Pi. A sync also copies the Pi's set list, even an empty one, over Rainier's.
 
-[] The Pi's original Wi-Fi setup (from Raspberry Pi Imager) still points at a network named "jdmitz". It is harmless now that Lothlorien and Lothlorien_ext are set up, but remove it if that network is gone.
+[] The Pi's Wi-Fi profiles: Lothlorien (192.168.0.111), Lothlorien_ext, TempPeoriaSDA, and "jdmitz" (the phone hotspot, from the original Raspberry Pi Imager setup; keep it). Away from home the Pi's address changes, so use http://songtime.local:3000 or check the address with `hostname -I`.
+
+[] The case button wakes a shut-down Pi only while it still has power. Many battery packs switch off a few seconds after the Pi shuts down because it draws so little; then unplug and replug the battery, or use a pack with a low-current (always-on) mode.
 
 [] Fallback hotspot not fully tested. It starts by hand and returns to home Wi-Fi on its own, but no phone has joined it yet, and it has not been seen starting by itself away from home. While it checks for home Wi-Fi (every 4 minutes, only when nobody is connected) it is off for 15-40 seconds.
 
@@ -62,6 +68,12 @@
 [] Make audience suggestions count toward song popularity (ties in with the popularity item above).
 
 ## Completed
+
+[X] 3D-printed case for the Pi Zero 2 W (hardware/songtime-case.scad and an STL, v0.7.0): a recessed panel-mount button in the end wall, with openings for the power and USB data ports and the SD card. The button is wired to GPIO3 and GND; holding it about a second shuts the Pi down cleanly (`dtoverlay=gpio-shutdown,...` in /boot/firmware/config.txt) and pressing it again starts the Pi.
+
+[X] Leader keys: the first song waits for Down before scrolling. Down starts from the current position, a hold stops, a tap goes one step faster, and a double tap jumps four lines. Left stops, then goes to the top, then to the previous song. Right jumps ahead one step faster, or goes to the next song when stopped or at the end of a song. Speeds are in real lines per minute, starting at 10.
+
+[X] Song speed log: the average scroll speed of each song during a performance is recorded (song_speed_log table, GET /api/song-speeds, merged by the Pi sync; v0.6.2).
 
 [X] Zipper songs: one marked verse plus a Z list of fill-ins is sung as every verse (v0.6.0). Converted Holiness, His Banner Over Me is Love and Ain't No Rock.
 
