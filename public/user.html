@@ -38,6 +38,12 @@
             <span>Show chords</span>
           </label>
         </div>
+        <!-- This screen's own key for the live song (shown with chords on).
+             Back to the leader's key when the song changes. -->
+        <label id="view-key-field" class="play-key-field view-key-field" title="Show the chords in another key on this screen only" hidden>
+          <span>Key</span>
+          <select id="view-key-select" class="play-key-select" aria-label="Show this song's chords in key"></select>
+        </label>
 
         <details class="drawer-section" data-section="picks" open>
           <summary>Suggest a song</summary>
