@@ -1437,6 +1437,52 @@ body.user-page .user-content {
 .user-pick-meta {
   display: grid;
   gap: 4px;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-pick-meta:hover strong,
+.user-pick-meta[aria-expanded="true"] strong {
+  color: var(--accent);
+}
+
+.user-pick-meta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* First verse and chorus, shown under a song when its title is tapped. */
+.user-pick-preview {
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  border-top: 1px solid rgba(76, 54, 31, 0.1);
+}
+
+.user-pick-preview-label {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.user-pick-preview-text {
+  margin: 0 0 12px;
+  white-space: pre-line;
+  line-height: 1.45;
+}
+
+.user-pick-preview-text:last-child {
+  margin-bottom: 0;
 }
 
 .user-pick-meta strong {
