@@ -475,7 +475,44 @@ function togglePickPreview(songId) {
     loadPickPreview(songId);
   }
   renderPickSongList();
+  pickScrollAtOpen = pickSongList.scrollTop;
 }
+
+// Scrolling the list closes the open song. A small move (a finger settling
+// on a tap) doesn't count. A song too long to fit on screen stays open while
+// it is being read and closes once it has scrolled out of sight.
+const PICK_SCROLL_CLOSE_PX = 12;
+let pickScrollAtOpen = 0;
+
+function closePickPreviewOnScroll() {
+  if (expandedPickSongId === null) return;
+  if (Math.abs(pickSongList.scrollTop - pickScrollAtOpen) < PICK_SCROLL_CLOSE_PX) return;
+  const openItem = pickSongList.querySelector(".user-pick-item-open");
+  if (openItem) {
+    const list = pickSongList.getBoundingClientRect();
+    const item = openItem.getBoundingClientRect();
+    const fits = item.height <= list.height;
+    const inSight = item.bottom > list.top && item.top < list.bottom;
+    if (!fits && inSight) return;
+  }
+
+  // Keep the song at the top of the view in place while the open one
+  // above it shrinks.
+  const listTop = pickSongList.getBoundingClientRect().top;
+  const anchor = [...pickSongList.querySelectorAll(".user-pick-item")].find(
+    (item) => item.getBoundingClientRect().bottom > listTop,
+  );
+  const anchorId = anchor?.dataset.songId;
+  const anchorOffset = anchor ? anchor.getBoundingClientRect().top - listTop : 0;
+  expandedPickSongId = null;
+  renderPickSongList();
+  const sameItem = anchorId && pickSongList.querySelector(`.user-pick-item[data-song-id="${CSS.escape(anchorId)}"]`);
+  if (sameItem) {
+    pickSongList.scrollTop += sameItem.getBoundingClientRect().top - pickSongList.getBoundingClientRect().top - anchorOffset;
+  }
+}
+
+pickSongList.addEventListener("scroll", closePickPreviewOnScroll, { passive: true });
 
 function renderPickPreview(songId) {
   const box = document.createElement("div");
@@ -527,6 +564,7 @@ function renderPickSongList() {
   visibleSongs.forEach((song) => {
     const item = document.createElement("div");
     item.className = "user-pick-item";
+    item.dataset.songId = String(song.id);
 
     const expanded = expandedPickSongId === song.id;
     const meta = document.createElement("button");
