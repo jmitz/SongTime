@@ -18,6 +18,7 @@
 # HOTSPOT_PASSWORD); they are written only to the Pi's root-only
 # NetworkManager profiles. Running it again is safe.
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 WIFI_NETWORKS=("Lothlorien" "Lothlorien_ext")   # first = most preferred
 HOTSPOT_SSID="songtime"
@@ -110,7 +111,9 @@ done
 
 echo "== Fallback hotspot"
 # Not autoconnected: the songtime-wifi-fallback timer below decides when it
-# runs, so it never takes over while a known network is in range.
+# runs, so it never takes over while a known network is in range. (Hotspot
+# mode on the leader page sets it to autoconnect; running this script again
+# turns hotspot mode off.)
 file="songtime-hotspot.nmconnection"
 write_profile "$file" <<EOF
 [connection]
@@ -146,54 +149,8 @@ address1=$HOTSPOT_ADDRESS
 method=disabled
 EOF
 
-write_root_file /usr/local/sbin/songtime-wifi-fallback 755 <<'EOF'
-#!/bin/sh
-# Installed by SongTime scripts/pi-network.sh; run by songtime-wifi-fallback.timer.
-# No Wi-Fi connection: start the hotspot. Hotspot up but nobody on it: look
-# for a known network and go back to it, else restart the hotspot.
-HOTSPOT="SongTime hotspot"
-IFACE=wlan0
-
-state=$(nmcli -g GENERAL.STATE device show "$IFACE" 2>/dev/null | cut -d' ' -f1)
-active=$(nmcli -g GENERAL.CONNECTION device show "$IFACE" 2>/dev/null)
-
-# Saved home networks, most preferred first, that are in range now.
-known_in_range() {
-  visible=$(nmcli -t -f SSID device wifi list ifname "$IFACE" --rescan no 2>/dev/null)
-  nmcli -t -f NAME,TYPE,AUTOCONNECT-PRIORITY connection show 2>/dev/null \
-    | awk -F: '$2=="802-11-wireless" { print $3 ":" $1 }' | sort -t: -k1,1 -nr | cut -d: -f2- \
-    | while IFS= read -r name; do
-        [ "$name" = "$HOTSPOT" ] && continue
-        ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null)
-        printf '%s\n' "$visible" | grep -Fxq -- "$ssid" && printf '%s\n' "$name"
-      done
-}
-
-if [ "$active" = "$HOTSPOT" ]; then
-  # A phone on the hotspot shows up as a neighbour; never cut it off.
-  if ip neigh show dev "$IFACE" | grep -qv FAILED; then exit 0; fi
-  nmcli connection down "$HOTSPOT" >/dev/null 2>&1
-  sleep 3
-  nmcli device wifi rescan ifname "$IFACE" >/dev/null 2>&1
-  sleep 8
-  candidates=$(known_in_range)
-  while IFS= read -r name; do
-    [ -n "$name" ] || continue
-    if nmcli -w 30 connection up "$name" >/dev/null 2>&1; then
-      echo "Back on $name"
-      exit 0
-    fi
-  done <<LIST
-$candidates
-LIST
-  echo "No known network in range; restarting the hotspot"
-  nmcli -w 20 connection up "$HOTSPOT" >/dev/null 2>&1
-elif [ -z "$state" ] || [ "$state" -lt 40 ]; then
-  # 30 = disconnected, 20 = unavailable; 40-90 = connecting, 100 = connected.
-  echo "No Wi-Fi connection; starting the hotspot"
-  nmcli -w 20 connection up "$HOTSPOT"
-fi
-EOF
+install -D -m 755 "$SCRIPT_DIR/../deploy/songtime-wifi-fallback" "$ROOT/usr/local/sbin/songtime-wifi-fallback"
+echo "Wrote $ROOT/usr/local/sbin/songtime-wifi-fallback"
 
 write_root_file /etc/systemd/system/songtime-wifi-fallback.service 644 <<'EOF'
 [Unit]
@@ -274,6 +231,7 @@ if [ "$LIVE" -eq 1 ]; then
   systemctl daemon-reload
   systemctl enable --now songtime-wifi-fallback.timer
   echo "Done. Wi-Fi and hotspot settings are active now."
+  echo "To manage Wi-Fi from the leader page: sudo bash $SCRIPT_DIR/pi-wifi-admin.sh"
 else
   sync
   echo "Done. Unmount the card, put it back in the Pi and power it up."
