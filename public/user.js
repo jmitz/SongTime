@@ -431,7 +431,80 @@ function getFilteredPickSongs() {
   });
 }
 
+// Tapping a song in the suggest list shows its first verse and chorus under
+// it. Each song is fetched on the first tap and kept for later taps.
+let expandedPickSongId = null;
+const pickPreviews = new Map(); // song id -> { status: "loading" | "ready" | "error", parts }
+
+function isVerseId(id) {
+  return /^(V|\d)/i.test(id);
+}
+
+// The first verse and the chorus (in that order), lyrics only. Zipper
+// songs are built first so the first verse has its fill-in.
+function buildPickPreview(rawSong) {
+  const song = window.SongZipper.expandSong(rawSong);
+  const order = (song.sectionOrder || []).filter((id) => song.sections?.[id]);
+  const verseId = order.find(isVerseId);
+  const chorusId = order.find((id) => /^C/i.test(id));
+  const ids = [verseId, chorusId].filter(Boolean);
+  if (ids.length === 0 && order.length) ids.push(order[0]);
+  return ids.map((id) => ({
+    label: formatSectionLabel({ id, ...song.sections[id] }),
+    text: toLyricsOnly(String(song.sections[id].content || "")),
+  }));
+}
+
+async function loadPickPreview(songId) {
+  pickPreviews.set(songId, { status: "loading" });
+  try {
+    const response = await fetch(`/api/songs/${encodeURIComponent(songId)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to load the song.");
+    pickPreviews.set(songId, { status: "ready", parts: buildPickPreview(data.song) });
+  } catch {
+    pickPreviews.set(songId, { status: "error" });
+  }
+  if (expandedPickSongId === songId) renderPickSongList();
+}
+
+function togglePickPreview(songId) {
+  expandedPickSongId = expandedPickSongId === songId ? null : songId;
+  const preview = pickPreviews.get(songId);
+  if (expandedPickSongId === songId && (!preview || preview.status === "error")) {
+    loadPickPreview(songId);
+  }
+  renderPickSongList();
+}
+
+function renderPickPreview(songId) {
+  const box = document.createElement("div");
+  box.className = "user-pick-preview";
+  box.id = `pick-preview-${songId}`;
+  const preview = pickPreviews.get(songId);
+  if (!preview || preview.status === "loading") {
+    box.classList.add("muted");
+    box.textContent = "Loading...";
+  } else if (preview.status === "error") {
+    box.classList.add("muted");
+    box.textContent = "Couldn't load this song. Tap the title to try again.";
+  } else {
+    for (const part of preview.parts) {
+      const heading = document.createElement("p");
+      heading.className = "user-pick-preview-label";
+      heading.textContent = part.label;
+      const text = document.createElement("p");
+      text.className = "user-pick-preview-text";
+      text.textContent = part.text;
+      box.append(heading, text);
+    }
+  }
+  return box;
+}
+
 function renderPickSongList() {
+  // Keep the list where it was scrolled when it is redrawn.
+  const listScroll = pickSongList.scrollTop;
   pickSongList.innerHTML = "";
   const visibleSongs = getFilteredPickSongs();
 
@@ -455,8 +528,14 @@ function renderPickSongList() {
     const item = document.createElement("div");
     item.className = "user-pick-item";
 
-    const meta = document.createElement("div");
+    const expanded = expandedPickSongId === song.id;
+    const meta = document.createElement("button");
+    meta.type = "button";
     meta.className = "user-pick-meta";
+    meta.setAttribute("aria-expanded", String(expanded));
+    meta.setAttribute("aria-controls", `pick-preview-${song.id}`);
+    meta.title = expanded ? "Hide the words" : "Show the first verse and chorus";
+    meta.addEventListener("click", () => togglePickPreview(song.id));
 
     const title = document.createElement("strong");
     title.textContent = song.title;
@@ -485,8 +564,13 @@ function renderPickSongList() {
     }
 
     item.append(meta, button);
+    if (expanded) {
+      item.classList.add("user-pick-item-open");
+      item.append(renderPickPreview(song.id));
+    }
     pickSongList.append(item);
   });
+  pickSongList.scrollTop = listScroll;
 }
 
 function applyPickPayload(payload) {
