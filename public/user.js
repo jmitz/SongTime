@@ -465,7 +465,10 @@ async function loadPickPreview(songId) {
   } catch {
     pickPreviews.set(songId, { status: "error" });
   }
-  if (expandedPickSongId === songId) renderPickSongList();
+  if (expandedPickSongId === songId) {
+    renderPickSongList();
+    scrollOpenPickToTop();
+  }
 }
 
 function togglePickPreview(songId) {
@@ -475,25 +478,25 @@ function togglePickPreview(songId) {
     loadPickPreview(songId);
   }
   renderPickSongList();
-  pickScrollAtOpen = pickSongList.scrollTop;
+  if (expandedPickSongId === songId) scrollOpenPickToTop();
 }
 
-// Scrolling the list closes the open song. A small move (a finger settling
-// on a tap) doesn't count. A song too long to fit on screen stays open while
-// it is being read and closes once it has scrolled out of sight.
-const PICK_SCROLL_CLOSE_PX = 12;
-let pickScrollAtOpen = 0;
+// Bring the opened song to the top of the list so its words are in view.
+function scrollOpenPickToTop() {
+  const openItem = pickSongList.querySelector(".user-pick-item-open");
+  if (!openItem) return;
+  pickSongList.scrollTop += openItem.getBoundingClientRect().top - pickSongList.getBoundingClientRect().top;
+}
 
+// The open song closes once it has been scrolled entirely out of sight, so
+// it can be scrolled up and down while it is read.
 function closePickPreviewOnScroll() {
   if (expandedPickSongId === null) return;
-  if (Math.abs(pickSongList.scrollTop - pickScrollAtOpen) < PICK_SCROLL_CLOSE_PX) return;
   const openItem = pickSongList.querySelector(".user-pick-item-open");
   if (openItem) {
     const list = pickSongList.getBoundingClientRect();
     const item = openItem.getBoundingClientRect();
-    const fits = item.height <= list.height;
-    const inSight = item.bottom > list.top && item.top < list.bottom;
-    if (!fits && inSight) return;
+    if (item.bottom > list.top && item.top < list.bottom) return;
   }
 
   // Keep the song at the top of the view in place while the open one
