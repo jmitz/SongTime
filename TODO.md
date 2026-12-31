@@ -45,7 +45,7 @@
 
 [] Edits made on the Pi stay there until a sync. Run `node scripts/sync-pi.js` from Rainier after using the Pi. A sync also copies the Pi's set list, even an empty one, over Rainier's.
 
-[] The Pi's Wi-Fi profiles: Lothlorien (192.168.0.111), Lothlorien_ext, TempPeoriaSDA, and "jdmitz" (the phone hotspot, from the original Raspberry Pi Imager setup; keep it). Away from home the Pi's address changes, so use http://songtime.local:3000 or check the address with `hostname -I`.
+[] The Pi's Wi-Fi profiles: Lothlorien (192.168.0.111), Lothlorien_ext, TempPeoriaSDA, and "jdmitz" (the office Wi-Fi, from the original Raspberry Pi Imager setup). Away from home the Pi's address changes, so use http://songtime.local:3000 or check the address with `hostname -I`.
 
 [] The case button wakes a shut-down Pi only while it still has power. Many battery packs switch off a few seconds after the Pi shuts down because it draws so little; then unplug and replug the battery, or use a pack with a low-current (always-on) mode.
 
