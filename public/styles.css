@@ -550,7 +550,7 @@ body.user-page .song-stage {
   margin-top: 12px;
 }
 
-/* Leader menu (.app-menu-fit, one section open at a time): the drawer does not
+/* Leader and audience menus (.app-menu-fit): the drawer does not
    scroll, so every section heading stays on screen. The open section gets the
    space left over, and its lists shrink and scroll inside their own boxes so
    the buttons around them stay visible. */
@@ -582,7 +582,8 @@ body.user-page .song-stage {
 }
 
 .app-menu-fit .song-picker,
-.app-menu-fit .setlist-list {
+.app-menu-fit .setlist-list,
+.app-menu-fit .user-pick-list {
   max-height: none;
   min-height: 96px;
   overflow-y: auto;
@@ -639,7 +640,8 @@ body.user-page .song-stage {
   }
 
   .app-menu-fit .live-song-field > .song-picker,
-  .app-menu-fit .drawer-section-body > .setlist-list {
+  .app-menu-fit .drawer-section-body > .setlist-list,
+  .app-menu-fit .drawer-section-body > .user-pick-list {
     flex: 0 1 auto;
     min-height: 96px;
   }
@@ -669,7 +671,9 @@ body.user-page .song-stage {
   .app-menu-fit .song-picker,
   .app-menu-fit .setlist-list,
   .app-menu-fit .live-song-field > .song-picker,
-  .app-menu-fit .drawer-section-body > .setlist-list {
+  .app-menu-fit .drawer-section-body > .setlist-list,
+  .app-menu-fit .user-pick-list,
+  .app-menu-fit .drawer-section-body > .user-pick-list {
     min-height: 72px;
   }
 }
@@ -683,13 +687,15 @@ body.user-page .song-stage {
   }
 
   .app-menu-fit .song-picker,
-  .app-menu-fit .setlist-list {
+  .app-menu-fit .setlist-list,
+  .app-menu-fit .user-pick-list {
     max-height: 30vh;
   }
 }
 
 /* Full screen, Add song and Edit share one row at the top of the leader menu,
-   in equal widths (two equal halves while Edit is hidden for a locked song). */
+   in equal widths (two equal halves while Edit is hidden for a locked song).
+   The audience menu puts Full screen and Show chords on it. */
 .app-menu-quick-row {
   display: flex;
   align-items: stretch;
@@ -819,7 +825,6 @@ body.user-page .song-stage {
 }
 
 /* Lists scroll with the drawer instead of inside their own boxes. */
-.app-menu .user-pick-list,
 .app-menu .song-list {
   overflow: visible;
   max-height: none;
