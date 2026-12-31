@@ -767,6 +767,15 @@ body.user-page .song-stage {
   font-weight: 600;
 }
 
+/* The audience menu's key: its own full-width row under the toggles. */
+.view-key-field {
+  justify-content: space-between;
+}
+
+.view-key-field[hidden] {
+  display: none;
+}
+
 .play-key-select {
   width: auto;
   min-height: 40px;

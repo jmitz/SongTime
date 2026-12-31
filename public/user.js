@@ -28,11 +28,65 @@ function getShowChords() {
 // The key the leader is playing the live song in (null = as written).
 let playKey = null;
 
-// The song as this screen shows it: the chords moved into the leader's key.
-// A per-person capo or tuning offset would be applied here as well.
+// This screen's own key for the live song, chosen in the menu (null = the
+// leader's). It applies to one song only and clears when the song changes.
+let viewKey = null;
+let viewKeySongId = null;
+
+// The live song as the server sent it, before any key change, and where in
+// it the leader is; kept so the song can be redrawn in another key.
+let liveSong = null;
+let liveSection = null;
+let liveSectionIndex = 0;
+
+const viewKeyField = document.getElementById("view-key-field");
+const viewKeySelect = document.getElementById("view-key-select");
+
+function getViewKey(song) {
+  return viewKey && song && String(song.id) === viewKeySongId ? viewKey : null;
+}
+
+// The song as this screen shows it: the chords moved into this screen's key,
+// else the leader's.
 function getViewSong(song) {
-  if (!song || !playKey || !window.SongChords) return song;
-  return window.SongChords.transposeSong(song, playKey);
+  const key = getViewKey(song) || playKey;
+  if (!song || !key || !window.SongChords) return song;
+  return window.SongChords.transposeSong(song, key);
+}
+
+// The key the leader's chords are in: the play key, else as written.
+function getLeaderKey(song) {
+  if (!song || !window.SongChords) return null;
+  return playKey || window.SongChords.songKey(window.SongZipper.expandSong(song));
+}
+
+// The menu lists the twelve keys of the song's kind, measured from the
+// leader's key. Hidden while chords are off or the song has none.
+function renderViewKeySelect() {
+  const leaderKey = getLeaderKey(liveSong);
+  viewKeyField.hidden = !leaderKey || !getShowChords();
+  if (!leaderKey) return;
+  if (viewKeySelect.dataset.for !== leaderKey) {
+    const options = window.SongChords.transposeChoices(leaderKey)
+      .sort((a, b) => a.semitones - b.semitones)
+      .map(({ key, semitones }) =>
+        semitones === 0
+          ? new Option(`${key} (leader)`, "")
+          : new Option(`${key} ${semitones > 0 ? "+" : "\u2212"}${Math.abs(semitones)}`, key));
+    viewKeySelect.replaceChildren(...options);
+    viewKeySelect.dataset.for = leaderKey;
+  }
+  const key = getViewKey(liveSong);
+  viewKeySelect.value = key && key !== leaderKey ? key : "";
+}
+
+// Draw the live song in the current key, keeping the reader's place.
+function renderLiveSong() {
+  if (!liveSong) return;
+  const song = getViewSong(liveSong);
+  const section = resolveSection(song, liveSection, liveSectionIndex);
+  renderSong(song, section && song?.sections?.[section.id] ? { ...section, content: song.sections[section.id].content } : section);
+  renderViewKeySelect();
 }
 
 function resolveSection(song, section, sectionIndex = 0) {
@@ -100,8 +154,14 @@ function formatSongMeta(song) {
     parts.push(`CCLI ${song.ccliNum}`);
   }
 
-  if (playKey && getShowChords()) {
-    parts.push(`Key ${playKey}`);
+  if (getShowChords()) {
+    const ownKey = getViewKey(liveSong);
+    const leaderKey = getLeaderKey(liveSong);
+    if (ownKey && ownKey !== leaderKey) {
+      parts.push(`Key ${ownKey} (leader in ${leaderKey})`);
+    } else if (playKey) {
+      parts.push(`Key ${playKey}`);
+    }
   }
 
   return parts.join(" • ");
@@ -482,6 +542,18 @@ showChordsToggle.addEventListener("change", () => {
   if (currentSong && currentSection) {
     renderSong(currentSong, currentSection);
   }
+  renderViewKeySelect();
+});
+
+viewKeySelect.addEventListener("change", () => {
+  if (!liveSong) return;
+  viewKey = viewKeySelect.value || null;
+  viewKeySongId = String(liveSong.id);
+  const maxScroll = songContent.scrollHeight - songContent.clientHeight;
+  const ratio = maxScroll > 0 ? songContent.scrollTop / maxScroll : 0;
+  renderLiveSong();
+  const nextMax = songContent.scrollHeight - songContent.clientHeight;
+  songContent.scrollTop = ratio * Math.max(0, nextMax);
 });
 
 // Full screen hides the browser's bars. Browsers only allow it from a tap,
@@ -545,9 +617,14 @@ function connect() {
         renderPickSongList();
       }
       playKey = message.payload.playKey ?? null;
-      const song = getViewSong(message.payload.currentSong);
-      const section = resolveSection(song, message.payload.currentSection, message.payload.currentSectionIndex);
-      renderSong(song, section && song?.sections?.[section.id] ? { ...section, content: song.sections[section.id].content } : section);
+      liveSong = message.payload.currentSong;
+      liveSection = message.payload.currentSection;
+      liveSectionIndex = message.payload.currentSectionIndex;
+      if (liveSong && String(liveSong.id) !== viewKeySongId) {
+        viewKey = null;
+        viewKeySongId = null;
+      }
+      renderLiveSong();
       setScrollSpeed(message.payload.scrollSpeed);
       applyScroll(message.payload.scrollRatio);
     }
