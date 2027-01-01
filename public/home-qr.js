@@ -28,7 +28,9 @@
       element.setAttribute("aria-label", `QR code for ${url}`);
     });
     document.querySelectorAll("[data-qr-url]").forEach((element) => {
-      element.textContent = (origin + element.dataset.qrUrl).replace(/^https?:\/\//, "");
+      const url = origin + element.dataset.qrUrl;
+      element.textContent = url.replace(/^https?:\/\//, "");
+      if (element.tagName === "A") element.href = url;
     });
 
     const wifiStep = document.querySelector("[data-qr-wifi]");

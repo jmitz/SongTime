@@ -151,6 +151,12 @@ body.user-page {
   overflow-wrap: anywhere;
 }
 
+.qr-step-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .qr-step-detail[hidden] {
   display: none;
 }
