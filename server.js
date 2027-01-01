@@ -415,12 +415,27 @@ app.get("/api/state", (_req, res) => {
   res.json(serializeState());
 });
 
-app.get("/api/system-info", async (_req, res) => {
+// The server's address on the connection this request came in on: the
+// address the browser actually reached, whichever network it is on (home
+// Wi-Fi, the Pi's hotspot, the USB link). Not useful inside a container
+// (a Docker address) or from the same machine (loopback).
+function connectionAddress(req) {
+  if (fs.existsSync("/.dockerenv") || fs.existsSync("/run/.containerenv")) return null;
+  const address = String(req.socket.localAddress || "").replace(/^::ffff:/, "");
+  if (!address || address === "::1" || address.startsWith("127.")) return null;
+  return address;
+}
+
+app.get("/api/system-info", async (req, res) => {
   const ipAddress = PUBLIC_HOST || (await getSystemIpAddress()) || null;
 
   res.json({
     ipAddress,
+    connectionAddress: connectionAddress(req),
     port: PUBLIC_PORT,
+    // The Pi's Wi-Fi network, for a join QR code (the Pi only):
+    // { ssid, password, open, hotspot, address }.
+    network: await wifi.networkJoin(),
   });
 });
 
