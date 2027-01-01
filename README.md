@@ -1,4 +1,4 @@
-# SongList Realtime App
+# SongTime Realtime App
 
 This is a Dockerized MVP for a shared songbook application with two views:
 
@@ -71,7 +71,7 @@ Recommended repo locations:
 - Best: inside your WSL filesystem, for example `/home/<you>/src/...`
 - Also works: under `C:\...`, as long as Docker Desktop has access to that drive/folder
 
-This project uses bind mounts from [compose.yaml](/home/jdmit/src/personal/SongList/compose.yaml), so Docker needs access to the repo files and the local `data/` folder.
+This project uses bind mounts from [compose.yaml](compose.yaml), so Docker needs access to the repo files and the local `data/` folder.
 
 Start it with:
 
@@ -91,7 +91,7 @@ Then open:
 - `http://localhost:3000/editor.html`
 - `http://localhost:3000/user.html`
 
-Both Docker Compose and the `docker run` example above mount the local `data/` folder into the container, so SQLite changes persist in [data/songlist.db](/home/jdmit/src/personal/SongList/data/songlist.db) on your machine.
+Both Docker Compose and the `docker run` example above mount the local `data/` folder into the container, so SQLite changes persist in [data/songlist.db](data/songlist.db) on your machine.
 They also bind-mount the app files the container serves and executes, so local changes to `server.js`, `public/`, `db/`, `lib/`, and the packaged song documents are what the container uses at runtime.
 
 Then open:

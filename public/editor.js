@@ -583,7 +583,7 @@ addSectionButton.addEventListener("click", () => {
 
 shutdownSystemButton.addEventListener("click", async () => {
   const confirmed = window.confirm(
-    "Shut down SongList and close the SQLite database? Connected leader and user pages will disconnect.",
+    "Shut down SongTime and close the SQLite database? Connected leader and user pages will disconnect.",
   );
   if (!confirmed) {
     return;
