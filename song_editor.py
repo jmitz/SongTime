@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a local Python web editor for the SongList SQLite song library."""
+"""Run a local Python web editor for the SongTime SQLite song library."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ EDITOR_HTML = r"""<!DOCTYPE html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SongList Python Editor</title>
+    <title>SongTime Python Editor</title>
     <style>
       :root {
         color-scheme: light;
@@ -977,7 +977,7 @@ class EditorHandler(BaseHTTPRequestHandler):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Run the local Python SongList editor.")
+    parser = argparse.ArgumentParser(description="Run the local Python SongTime editor.")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH, help=f"SQLite path, default: {DEFAULT_DB_PATH}")
     parser.add_argument("--host", default="127.0.0.1", help="Host to bind, default: 127.0.0.1")
     parser.add_argument("--port", type=int, default=8765, help="Port to bind, default: 8765")
@@ -993,7 +993,7 @@ def main():
     EditorHandler.repository = repository
     server = ThreadingHTTPServer((args.host, args.port), EditorHandler)
     url = f"http://{args.host}:{args.port}/"
-    print(f"SongList Python editor listening on {url} using SQLite at {args.db}")
+    print(f"SongTime Python editor listening on {url} using SQLite at {args.db}")
     if not args.no_open:
         webbrowser.open(url)
     try:

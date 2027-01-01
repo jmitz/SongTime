@@ -5,7 +5,7 @@ usage() {
   cat <<'HELP'
 Usage: ./scripts/start.sh [--host ADDRESS] [docker compose up options]
 
-Detect the host's LAN IPv4 address and start SongList with Docker Compose.
+Detect the host's LAN IPv4 address and start SongTime with Docker Compose.
 Defaults to: docker compose up --build -d
 An exported PUBLIC_HOST or --host overrides automatic detection.
 ADMIN_PASSWORD can still be configured in .env.
@@ -90,5 +90,5 @@ fi
 export PUBLIC_HOST
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
-echo "Starting SongList with host address $PUBLIC_HOST"
+echo "Starting SongTime with host address $PUBLIC_HOST"
 exec docker compose up --build -d "$@"

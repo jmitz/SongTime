@@ -677,7 +677,7 @@ wss.on("connection", (socket, req) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`SongList app listening on http://localhost:${server.address().port} using SQLite at ${dbPath}`);
+  console.log(`SongTime app listening on http://localhost:${server.address().port} using SQLite at ${dbPath}`);
 });
 
 function shutdown(signal) {
@@ -686,7 +686,7 @@ function shutdown(signal) {
   }
 
   isShuttingDown = true;
-  console.log(`Received ${signal}; shutting down SongList.`);
+  console.log(`Received ${signal}; shutting down SongTime.`);
   // A sync or deploy restarts the server mid-performance; keep the song's speed.
   logSongSpeed();
 

@@ -4,5 +4,5 @@ set -eu
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-echo "Rebuilding SongList container after commit..."
+echo "Rebuilding SongTime container after commit..."
 exec "$repo_root/scripts/redeploy.sh"
