@@ -36,10 +36,26 @@
     <main class="landing">
       <div class="hero">
         <p class="eyebrow">Realtime SongBook</p>
-        <h1>Shared song view for leaders and listeners</h1>
-        <p class="intro">
-          Open the leader screen on the device driving the session, then share the user screen with everyone else.
-        </p>
+        <section class="audience-qr" aria-labelledby="audience-qr-title">
+          <h1 id="audience-qr-title" class="audience-qr-title">Follow the songs on your phone</h1>
+          <div class="qr-steps">
+            <figure class="qr-step" data-qr-wifi hidden>
+              <div class="qr-code" data-qr-wifi-code role="img"></div>
+              <figcaption>
+                <strong><span data-qr-step-number hidden>1. </span>Join the Wi-Fi</strong>
+                <span class="qr-step-detail">Network: <b data-qr-wifi-name>songtime</b></span>
+                <span class="qr-step-detail" data-qr-wifi-password hidden>Password: <b><span></span></b></span>
+              </figcaption>
+            </figure>
+            <figure class="qr-step">
+              <a class="qr-code" href="/user.html" data-qr-path="/user.html"></a>
+              <figcaption>
+                <strong><span data-qr-step-number hidden>2. </span>Open the songs</strong>
+                <span class="qr-step-detail" data-qr-url="/user.html"></span>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
         <div class="system-info-card">
           <span class="system-info-label">System IP</span>
           <strong data-system-ip>Loading...</strong>
@@ -49,11 +65,13 @@
             <span class="role-label">Leader View</span>
             <strong>Lyrics + chords</strong>
             <span>Choose songs and broadcast scroll position live.</span>
+            <span class="qr-code qr-code-small" data-qr-path="/leader.html"></span>
           </a>
           <a class="role-card" href="/editor.html">
             <span class="role-label">Song Editor</span>
             <strong>Manage songs</strong>
             <span>Add songs and update titles, CCLI numbers, sections, and order.</span>
+            <span class="qr-code qr-code-small" data-qr-path="/editor.html"></span>
           </a>
           <a class="role-card" href="/user.html">
             <span class="role-label">User View</span>
@@ -65,5 +83,7 @@
     </main>
     <script src="/app-menu.js" defer></script>
     <script src="/system-info.js" defer></script>
+    <script src="/vendor/qrcode.js" defer></script>
+    <script src="/home-qr.js" defer></script>
   </body>
 </html>

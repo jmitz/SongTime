@@ -37,6 +37,14 @@ function fakeNetworkManager({ failUp = [], failRescan = false } = {}) {
     if (args[0] === "-g" && args[1].startsWith("GENERAL.STATE")) {
       return nm.connection ? `100 (connected)\n${esc(nm.connection)}\n192.168.0.111/24\n` : "30 (disconnected)\n\n\n";
     }
+    if (args[0] === "-g" && args[1] === "802-11-wireless.ssid") {
+      return `${esc(profiles.get(args[4]).ssid)}\n`;
+    }
+    if (args[0] === "-s" && args[2] === "802-11-wireless-security.key-mgmt,802-11-wireless-security.psk") {
+      const p = profiles.get(args[5]);
+      if (p.keyMgmt === "none") throw new Error("invalid field '802-11-wireless-security'");
+      return `${p.keyMgmt || "wpa-psk"}\n${esc(p.psk || "")}\n`;
+    }
     if (args.includes("wifi") && args.includes("list")) {
       if (failRescan && args.at(-1) === "yes") throw new Error("Scanning not allowed while in AP mode");
       return nm.visible.map((row) => row.map(esc).join(":")).join("\n") + "\n";
@@ -243,4 +251,33 @@ test("joining a network turns hotspot mode off", async () => {
   nm.profiles.get(HOTSPOT).autoconnect = true;
   await wifi.join({ ssid: "Church Guest", password: "hymnal-123" });
   assert.equal(nm.profiles.get(HOTSPOT).autoconnect, false);
+});
+
+test("join details describe whichever network the Pi is on", async () => {
+  const nm = fakeNetworkManager();
+  const details = () => createWifi({ enabled: true, run: nm.run, log: () => {} }).networkJoin();
+  nm.profiles.get(HOTSPOT).psk = "sing:along";
+  nm.profiles.get("Lothlorien").psk = "home-pass";
+  assert.equal(await createWifi({ enabled: false, run: nm.run }).networkJoin(), null);
+
+  assert.deepEqual(await details(),
+    { ssid: "Lothlorien", password: "home-pass", open: false, hotspot: false, address: "192.168.0.111" });
+
+  nm.connection = HOTSPOT;
+  const onHotspot = createWifi({ enabled: true, run: nm.run, log: () => {} });
+  assert.deepEqual(await onHotspot.networkJoin(),
+    { ssid: "songtime", password: "sing:along", open: false, hotspot: true, address: "192.168.0.111" });
+  const calls = nm.calls.length;
+  await onHotspot.networkJoin();
+  assert.equal(nm.calls.length, calls, "a second page load within seconds reuses the answer");
+
+  nm.profiles.set("Cafe", { ssid: "Cafe:Guest", mode: "infrastructure", autoconnect: true, priority: 5, keyMgmt: "none" });
+  nm.connection = "Cafe";
+  assert.deepEqual(await details(), { ssid: "Cafe:Guest", password: null, open: true, hotspot: false, address: "192.168.0.111" });
+
+  nm.profiles.get("Cafe").keyMgmt = "wpa-eap";
+  assert.equal(await details(), null, "no QR code for networks that need a user name");
+
+  nm.connection = null;
+  assert.equal(await details(), null);
 });
