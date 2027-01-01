@@ -49,7 +49,7 @@
 
 [] The case button wakes a shut-down Pi only while it still has power. Many battery packs switch off a few seconds after the Pi shuts down because it draws so little; then unplug and replug the battery, or use a pack with a low-current (always-on) mode.
 
-[] Fallback hotspot not fully tested. It starts by hand and returns to home Wi-Fi on its own, but no phone has joined it yet, and it has not been seen starting by itself away from home. While it checks for home Wi-Fi (every 4 minutes, only when nobody is connected) it is off for 15-40 seconds.
+[] Fallback hotspot: a phone has joined it, and it starts by itself with hotspot mode on and after a failed join. Not yet seen starting by itself away from home with hotspot mode off. While it checks for home Wi-Fi (every 4 minutes, only when nobody is connected) it is off for 15-40 seconds. After turning on hotspot mode from the leader page, allow 20-30 seconds before the songtime network appears.
 
 [] 94 songs have no author. Fill them in from the songbook or CCLI.
 
@@ -68,6 +68,10 @@
 [] Make audience suggestions count toward song popularity (ties in with the popularity item above).
 
 ## Completed
+
+[X] Leader menu Wi-Fi section (on the Pi, after a one-time `sudo bash ~/SongTime/scripts/pi-wifi-admin.sh`): see the current network, scan, join a new network, switch to or forget a saved one, and turn on hotspot mode, which keeps the songtime hotspot on even with a known network in range and after restarts. A failed join brings the hotspot back. Tested on the Pi.
+
+[X] Audience menu (v0.8.0-v0.8.2): only the song list scrolls, Full screen and Show chords share a row, each viewer can pick their own key when chords are shown, and tapping a suggested song shows its first verse and chorus (it moves to the top and closes once scrolled out of view).
 
 [X] 3D-printed case for the Pi Zero 2 W (hardware/songtime-case.scad and an STL, v0.7.0): a recessed panel-mount button in the end wall, with openings for the power and USB data ports and the SD card. The button is wired to GPIO3 and GND; holding it about a second shuts the Pi down cleanly (`dtoverlay=gpio-shutdown,...` in /boot/firmware/config.txt) and pressing it again starts the Pi.
 
